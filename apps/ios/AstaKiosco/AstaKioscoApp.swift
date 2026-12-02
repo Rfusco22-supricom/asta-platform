@@ -66,7 +66,7 @@ private struct KioscoActivo: View {
                 // el token sigue valiendo: un 401 es que la desactivaron (o se
                 // renovó el token) y la tablet vuelve a pedir un código.
                 while !Task.isCancelled {
-                    if api.config.esTablet, await api.comprobar() == .rechazado {
+                    if await api.comprobar() == .rechazado {
                         alRechazar()
                         return
                     }

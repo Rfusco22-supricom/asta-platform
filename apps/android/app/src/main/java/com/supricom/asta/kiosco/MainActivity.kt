@@ -97,13 +97,9 @@ class MainActivity : ComponentActivity() {
         // desactivaron en el panel (o se renovó), y la tablet vuelve a pedir un código.
         LaunchedEffect(clave) {
             while (true) {
-                if (clave.startsWith("asta_kio_")) {
-                    if (api.comprobar() == EstadoToken.RECHAZADO) {
-                        activacion.rechazado()
-                        return@LaunchedEffect
-                    }
-                } else {
-                    api.latir()
+                if (api.comprobar() == EstadoToken.RECHAZADO) {
+                    activacion.rechazado()
+                    return@LaunchedEffect
                 }
                 delay(LATIDO_MS)
             }

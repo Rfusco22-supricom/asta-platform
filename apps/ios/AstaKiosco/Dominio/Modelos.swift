@@ -9,8 +9,17 @@ struct Impresora: Codable, Hashable, Identifiable, Sendable {
     let nombre: String
 }
 
+/// La existencia de un producto. El contrato avisa de que pueden llegar
+/// valores nuevos y pide tratarlos como `agotado`: con el `Codable` de serie,
+/// uno desconocido hacía fallar la lectura de TODA la respuesta y la tablet no
+/// enseñaba nada.
 enum EstadoStock: String, Codable, Sendable {
     case disponible, bajo, agotado
+
+    init(from decoder: any Decoder) throws {
+        let valor = try decoder.singleValueContainer().decode(String.self)
+        self = EstadoStock(rawValue: valor) ?? .agotado
+    }
 }
 
 struct Cartucho: Codable, Hashable, Sendable {

@@ -1,7 +1,12 @@
 package com.supricom.asta.kiosco.dominio
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * Lo que devuelve la API pública del recomendador (#39). Los nombres de los
@@ -11,11 +16,27 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Impresora(val id: Int, val marca: String, val nombre: String)
 
-@Serializable
-enum class EstadoStock {
-    @SerialName("disponible") DISPONIBLE,
-    @SerialName("bajo") BAJO,
-    @SerialName("agotado") AGOTADO,
+/**
+ * La existencia de un producto. El contrato avisa de que pueden llegar valores
+ * nuevos y pide tratarlos como `agotado`: con el enum normal, uno desconocido
+ * hacía fallar la lectura de TODA la respuesta y la tablet no enseñaba nada.
+ */
+@Serializable(with = EstadoStockSerializer::class)
+enum class EstadoStock(val valor: String) {
+    DISPONIBLE("disponible"),
+    BAJO("bajo"),
+    AGOTADO("agotado"),
+    ;
+
+    companion object {
+        fun de(valor: String): EstadoStock = entries.firstOrNull { it.valor == valor } ?: AGOTADO
+    }
+}
+
+object EstadoStockSerializer : KSerializer<EstadoStock> {
+    override val descriptor = PrimitiveSerialDescriptor("EstadoStock", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: EstadoStock) = encoder.encodeString(value.valor)
+    override fun deserialize(decoder: Decoder): EstadoStock = EstadoStock.de(decoder.decodeString())
 }
 
 @Serializable

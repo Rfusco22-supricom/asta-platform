@@ -108,9 +108,11 @@ final class Activacion {
         self.almacen = almacen
         self.modelo = modelo
         self.transporte = transporte
-        if !base.apiKey.isEmpty {
+        // Solo un token de tablet: una API key de cliente compilada quedaría
+        // dentro de la app, al alcance de cualquiera. Si la hay, se ignora.
+        if ConfigApi.esTokenDeTablet(base.apiKey) {
             estado = .activa(base)
-        } else if let guardado = almacen.leer(), guardado.hasPrefix("asta_kio_") {
+        } else if let guardado = almacen.leer(), ConfigApi.esTokenDeTablet(guardado) {
             estado = .activa(base.con(apiKey: guardado))
         } else {
             estado = .pendiente

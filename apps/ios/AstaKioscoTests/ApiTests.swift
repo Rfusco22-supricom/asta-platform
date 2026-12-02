@@ -33,7 +33,7 @@ private let busquedaJSON = Data(#"{"data":[{"id":1726,"marca":"HP","nombre":"P16
         let r = await cliente(TransporteFalso(cuerpo: busquedaJSON, vista: { vista.peticion = $0 })).buscarImpresoras("HL 2350")
         #expect(r == .ok(Busqueda(impresoras: [Impresora(id: 1726, marca: "HP", nombre: "P1606")], sugerencias: [], busquedaId: "1411")))
         #expect(vista.peticion?.value(forHTTPHeaderField: "X-API-Key") == "clave")
-        #expect(vista.peticion?.url?.absoluteString == "http://kiosco.test/api/v1/public/recommender/printers?q=HL%202350&limit=12")
+        #expect(vista.peticion?.url?.absoluteString == "http://kiosco.test/api/v1/kiosk/recommender/printers?q=HL%202350&limit=12")
     }
 
     /// #120 · Con un token de tablet, por las rutas del kiosco, y con la versión.
@@ -49,8 +49,8 @@ private let busquedaJSON = Data(#"{"data":[{"id":1726,"marca":"HP","nombre":"P16
         #expect(vista.peticion?.value(forHTTPHeaderField: "X-App-Version") == "1.2.0")
     }
 
-    /// #46 · El latido: solo con token de tablet, a su ruta.
-    @Test func elLatidoSoloLoMandaUnaTablet() async {
+    /// #46 · El latido, a la ruta del kiosco.
+    @Test func elLatidoVaAlKiosco() async {
         final class Vista: @unchecked Sendable { var peticion: URLRequest? }
         let vista = Vista()
         let token = "asta_kio_" + String(repeating: "A", count: 43)
@@ -58,9 +58,15 @@ private let busquedaJSON = Data(#"{"data":[{"id":1726,"marca":"HP","nombre":"P16
                                 transporte: TransporteFalso(cuerpo: Data("{}".utf8), vista: { vista.peticion = $0 }))
         #expect(await tablet.latir())
         #expect(vista.peticion?.url?.absoluteString == "http://kiosco.test/api/v1/kiosk/latido")
-        vista.peticion = nil
-        #expect(await cliente(TransporteFalso(vista: { vista.peticion = $0 })).latir() == false)
-        #expect(vista.peticion == nil)
+    }
+
+    /// El contrato avisa: `stock` puede traer valores nuevos y hay que tratarlos
+    /// como agotado. Antes uno desconocido rompía la lectura entera.
+    @Test func unaExistenciaDesconocidaEsAgotado() async {
+        let cuerpo = Data(#"{"data":[{"id":1,"templateId":1,"sku":null,"nombre":"ASTA TONER CE278A","stock":"reservado","tipo":"compatible","cartuchos":[]},{"id":2,"templateId":2,"sku":null,"nombre":"ASTA TONER CB435A","stock":"bajo","tipo":"compatible","cartuchos":[]}],"meta":{}}"#.utf8)
+        let r = await cliente(TransporteFalso(cuerpo: cuerpo)).compatiblesDe(1726, busquedaId: nil)
+        guard case let .ok(productos) = r else { Issue.record("no se pudo leer: \(r)"); return }
+        #expect(productos.map(\.stock) == [.agotado, .bajo])
     }
 
     @Test func sinRedEsRed() async {

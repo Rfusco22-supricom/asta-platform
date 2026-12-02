@@ -84,21 +84,18 @@ class ClienteApi(
     private val version: String = "",
 ) {
     /**
-     * Dónde pregunta la tablet. Con un token de tablet (`asta_kio_…`, dado de alta
-     * en el panel, en Kioscos), por las rutas del kiosco: existencias del almacén
-     * de la tienda. Con una API key de cliente, por la API pública, como antes:
-     * así una tablet ya configurada sigue funcionando.
+     * Siempre por las rutas del kiosco, con el token de la tablet (`asta_kio_…`).
+     * Antes, con una API key de cliente compilada, iba por la API pública; esa
+     * key quedaba dentro del APK y cualquiera podía sacarla, con todos sus
+     * permisos (facturas, precios…). `Activacion` ya no acepta otra cosa.
      */
-    private val esTablet = apiKey.startsWith("asta_kio_")
-    private val prefijo = if (esTablet) "/api/v1/kiosk" else "/api/v1/public"
+    private val prefijo = "/api/v1/kiosk"
 
     /**
      * Señal de vida para el panel (Kioscos) y la alerta de kiosco mudo (#46).
-     * Solo con token de tablet: una key de cliente no tiene tablet que marcar.
      * Devuelve si se mandó.
      */
     suspend fun latir(): Boolean {
-        if (!esTablet) return false
         pedir("$prefijo/latido", JsonObject.serializer())
         return true
     }

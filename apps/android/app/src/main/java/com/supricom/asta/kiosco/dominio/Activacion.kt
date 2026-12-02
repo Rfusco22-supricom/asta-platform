@@ -117,8 +117,11 @@ sealed interface EstadoActivacion {
     data class Activa(val apiKey: String) : EstadoActivacion
 }
 
+/** Un token de tablet del panel (Tablets): lo único con lo que la app pregunta. */
+fun esTokenDeTablet(clave: String): Boolean = clave.startsWith("asta_kio_")
+
 /**
- * @param claveCompilada la de `local.properties`; si la hay, manda.
+ * @param claveCompilada la de `local.properties`; si es un token de tablet, manda.
  * @param modelo para reconocer la tablet en la lista del panel.
  */
 class Activacion(
@@ -136,8 +139,10 @@ class Activacion(
 
     var estado: EstadoActivacion by mutableStateOf(
         when {
-            claveCompilada.isNotEmpty() -> EstadoActivacion.Activa(claveCompilada)
-            else -> almacen.leer()?.takeIf { it.startsWith("asta_kio_") }?.let { EstadoActivacion.Activa(it) } ?: EstadoActivacion.Pendiente
+            // Solo un token de tablet: una API key de cliente compilada quedaría
+            // dentro del APK, al alcance de cualquiera. Si la hay, se ignora.
+            esTokenDeTablet(claveCompilada) -> EstadoActivacion.Activa(claveCompilada)
+            else -> almacen.leer()?.takeIf(::esTokenDeTablet)?.let { EstadoActivacion.Activa(it) } ?: EstadoActivacion.Pendiente
         },
     )
         private set
