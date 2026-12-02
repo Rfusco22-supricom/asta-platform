@@ -125,6 +125,10 @@ export function HeroMeta({
 
   return (
     <section className="panel dash-meta hero-meta">
+      {/* La marca de fondo, con el texto como máscara de un degradado. Solo decora. */}
+      <span className="hero-marca" aria-hidden="true">
+        ASTA
+      </span>
       <div className="hero-texto">
         <span className="hero-etiqueta">{enCartera ? 'Tu cartera en ASTA' : `Camino a ${moneyEntero(r.meta)} al mes`}</span>
         <div className="hero-cifra">

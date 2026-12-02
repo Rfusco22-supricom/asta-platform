@@ -3743,6 +3743,32 @@ html[data-cargando='navegando'] .contenido {
     radial-gradient(60% 80% at 78% 40%, color-mix(in srgb, var(--cian) 16%, transparent), transparent 70%),
     var(--vidrio);
 }
+/* «ASTA» al fondo del bloque, como máscara de texto: un degradado de la marca
+   que solo se ve a través de las letras y se desvanece hacia abajo. Detrás de
+   todo y sin recibir clics, para no tapar la pirámide ni los botones. */
+.hero-meta { position: relative; overflow: hidden; isolation: isolate; }
+.hero-meta > :not(.hero-marca) { position: relative; z-index: 1; }
+.hero-marca {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  bottom: -0.16em;
+  transform: translateX(-50%);
+  font-size: clamp(140px, 19vw, 320px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  background: linear-gradient(100deg, #1c8cdb 10%, var(--cian) 45%, var(--violeta) 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0.13;
+  -webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent 92%);
+  mask-image: linear-gradient(to bottom, #000 25%, transparent 92%);
+}
 .hero-texto { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .hero-etiqueta {
   align-self: flex-start;
