@@ -50,10 +50,16 @@ class ActivacionTest {
 
     /** Lo compilado manda: desarrollo y tablets preparadas a mano siguen igual. */
     @Test fun laClaveCompiladaNoPideNada() {
-        val a = con(ok, compilada = "asta_live_abc")
-        assertEquals(EstadoActivacion.Activa("asta_live_abc"), a.estado)
+        val a = con(ok, compilada = token)
+        assertEquals(EstadoActivacion.Activa(token), a.estado)
         a.rechazado()
-        assertEquals(EstadoActivacion.Activa("asta_live_abc"), a.estado)
+        assertEquals(EstadoActivacion.Activa(token), a.estado)
+    }
+
+    /** Una API key de cliente compilada se ignora: se sacaría del APK con todos sus permisos. */
+    @Test fun unaKeyDeClienteCompiladaNoSirve() {
+        assertEquals(EstadoActivacion.Pendiente, con(ok, compilada = "asta_live_abc").estado)
+        assertEquals(EstadoActivacion.Pendiente, con(ok, AlmacenMemoria("asta_live_abc")).estado)
     }
 
     @Test fun elCodigoSeLeeComoSeEscribe() {

@@ -6,6 +6,7 @@ import com.supricom.asta.kiosco.dominio.CacheLocal
 import com.supricom.asta.kiosco.dominio.ClienteApi
 import com.supricom.asta.kiosco.dominio.ConCache
 import com.supricom.asta.kiosco.dominio.Datos
+import com.supricom.asta.kiosco.dominio.EstadoStock
 import com.supricom.asta.kiosco.dominio.Impresora
 import com.supricom.asta.kiosco.dominio.Informe
 import com.supricom.asta.kiosco.dominio.MotivoFallo
@@ -49,7 +50,7 @@ class ApiYCacheTest {
         val r = api { vista = it; Respuesta(200, busquedaJson) }.buscarImpresoras("HL 2350")
         assertEquals(Resultado.Ok(Busqueda(listOf(Impresora(1726, "HP", "P1606")), emptyList(), "1411")), r)
         assertEquals("clave", vista!!.cabeceras["X-API-Key"])
-        assertEquals("http://kiosco.test/api/v1/public/recommender/printers?q=HL%202350&limit=12", vista!!.url)
+        assertEquals("http://kiosco.test/api/v1/kiosk/recommender/printers?q=HL%202350&limit=12", vista!!.url)
     }
 
     /** #120 · Con un token de tablet, por las rutas del kiosco, y con la versión. */
@@ -62,15 +63,27 @@ class ApiYCacheTest {
         assertEquals("1.2.0", vista!!.cabeceras["X-App-Version"])
     }
 
-    /** #46 · El latido: solo con token de tablet, a su ruta. */
-    @Test fun elLatidoSoloLoMandaUnaTablet() = runTest {
+    /** #46 · El latido, a la ruta del kiosco. */
+    @Test fun elLatidoVaAlKiosco() = runTest {
         var vista: Peticion? = null
         val token = "asta_kio_" + "A".repeat(43)
         assertTrue(ClienteApi("http://kiosco.test", token, { vista = it; Respuesta(200, "{}") }).latir())
         assertEquals("http://kiosco.test/api/v1/kiosk/latido", vista!!.url)
-        vista = null
-        assertEquals(false, api { vista = it; Respuesta(200, "{}") }.latir())
-        assertNull(vista)
+    }
+
+    /**
+     * El contrato avisa: `stock` puede traer valores nuevos y hay que tratarlos
+     * como agotado. Antes uno desconocido rompía la lectura entera y la tablet
+     * decía «no pudimos consultarlo».
+     */
+    @Test fun unaExistenciaDesconocidaEsAgotado() = runTest {
+        val cuerpo = """{"data":[
+            {"id":1,"templateId":1,"sku":null,"nombre":"ASTA TONER CE278A","stock":"reservado","tipo":"compatible","cartuchos":[]},
+            {"id":2,"templateId":2,"sku":null,"nombre":"ASTA TONER CB435A","stock":"bajo","tipo":"compatible","cartuchos":[]}
+        ],"meta":{}}"""
+        val r = api(responde(200, cuerpo)).compatiblesDe(1726, null)
+        assertTrue(r is Resultado.Ok)
+        assertEquals(listOf(EstadoStock.AGOTADO, EstadoStock.BAJO), (r as Resultado.Ok).datos.map { it.stock })
     }
 
     @Test fun cadaFalloSeDistingue() = runTest {

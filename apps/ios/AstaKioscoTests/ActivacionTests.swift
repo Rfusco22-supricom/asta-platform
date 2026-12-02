@@ -30,11 +30,18 @@ private let vinculada = Data(#"{"data":{"token":"\#(tokenBueno)","nombre":"Mostr
 
     /// Lo compilado manda: desarrollo y tablets preparadas a mano siguen igual.
     @Test func laClaveCompiladaNoPideNada() {
-        let compilada = ConfigApi(base: "http://kiosco.test", apiKey: "asta_live_abc")
+        let compilada = ConfigApi(base: "http://kiosco.test", apiKey: tokenBueno)
         let a = Activacion(base: compilada, almacen: AlmacenFalso())
         #expect(a.estado == .activa(compilada))
         a.rechazado()
         #expect(a.estado == .activa(compilada))
+    }
+
+    /// Una API key de cliente compilada se ignora: se sacaría de la app con todos sus permisos.
+    @Test func unaKeyDeClienteCompiladaNoSirve() {
+        let compilada = ConfigApi(base: "http://kiosco.test", apiKey: "asta_live_abc")
+        #expect(Activacion(base: compilada, almacen: AlmacenFalso()).estado == .pendiente)
+        #expect(Activacion(base: sinClave, almacen: AlmacenFalso("asta_live_abc")).estado == .pendiente)
     }
 
     @Test func elCodigoSeLeeComoSeEscribe() {
