@@ -95,9 +95,8 @@ async function Ventas({ token, rango, sede }: { token: string; rango: Rango; sed
           color="verde"
           etiqueta="Clientes que compran ASTA"
           valor={n(totales.clientes)}
-          nota={`con al menos una compra en ${periodo}`}
         />
-        <Cifra className="dash-kpi" icono="cobrar" color="ambar" etiqueta="Por cobrar de ASTA" valor={moneyCompact(totales.porCobrar)} nota={`a hoy, la parte ASTA de lo que se debe de ${periodo}`} />
+        <Cifra className="dash-kpi" icono="cobrar" color="ambar" etiqueta="Por cobrar de ASTA" valor={moneyCompact(totales.porCobrar)} />
       </section>
 
       <section className="panel dash-serie">
@@ -191,11 +190,7 @@ async function Alertas({ token }: { token: string }) {
 
 function EsqueletoAlertas() {
   return (
-    <section className="alertas-barra" aria-busy="true">
-      <div className="alertas-barra-cabeza">
-        <h2>Alertas</h2>
-        <span className="alertas-barra-nota">Calculando…</span>
-      </div>
+    <section className="alertas-barra" aria-label="Alertas" aria-busy="true">
       <div className="alertas-resumen">
         {[0, 1, 2].map((i) => (
           <div key={i} className="alerta-tarjeta dash-esqueleto" style={{ minHeight: 76 }} />

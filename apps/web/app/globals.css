@@ -1644,8 +1644,6 @@ html[data-presentacion='sin-resaltados'] main { filter: blur(9px); }
 .periodo-select { width: auto; height: auto; padding: 8px 32px 8px 15px; border-radius: 999px; font-size: 13px; font-weight: 500; }
 .periodo-select.periodo--activo { background-color: var(--text); color: var(--bg); border-color: var(--text); }
 /* El periodo que se está viendo, con palabras. */
-.periodos-texto { margin: 10px 2px 0; font-size: 13px; color: var(--text-2); }
-.periodos-texto strong { color: var(--text); font-weight: 600; }
 
 .periodo {
   display: inline-block;
@@ -4369,9 +4367,6 @@ button.serie-col .serie-barra { display: block; }
  * abre el detalle en una ventana (`BarraAlertas`).
  */
 .alertas-barra { margin-bottom: 22px; }
-.alertas-barra-cabeza { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 10px; }
-.alertas-barra-cabeza h2 { margin: 0; font-size: 13px; font-weight: 620; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }
-.alertas-barra-nota { font-size: 12.5px; color: var(--text-2); }
 .alertas-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .alerta-tarjeta {
   display: grid;
@@ -4703,7 +4698,6 @@ fieldset.solo-ver { border: 0; margin: 0; padding: 0; min-width: 0; }
   color: var(--text);
   cursor: pointer;
 }
-.filtro-compacto .periodos-texto { margin: 0; }
 
 /* ── «Para hoy» del vendedor (`components/inicio/TareasVendedor.tsx`) ───────── */
 .tareas-lista, .tareas-lista ul { list-style: none; margin: 0; padding: 0; display: grid; }

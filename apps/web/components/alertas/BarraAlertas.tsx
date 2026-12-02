@@ -45,13 +45,7 @@ export function BarraAlertas({ resumen, detalles }: { resumen: ResumenAlerta[]; 
   }, [abierta]);
 
   return (
-    <section className="alertas-barra" aria-labelledby="alertas-barra-titulo">
-      <div className="alertas-barra-cabeza">
-        <h2 id="alertas-barra-titulo">Alertas</h2>
-        <span className="alertas-barra-nota">
-          {encendidas === 0 ? 'Ninguna encendida' : `${encendidas} de ${resumen.length} encendidas`} · solo ASTA, sin Panamá
-        </span>
-      </div>
+    <section className="alertas-barra" aria-label={`Alertas: ${encendidas === 0 ? 'ninguna encendida' : `${encendidas} de ${resumen.length} encendidas`}`}>
       <div className="alertas-resumen">
         {resumen.map((r) => (
           <button key={r.id} type="button" className={`alerta-tarjeta alerta-${r.estado}`} onClick={() => setAbierta(r.id)} aria-haspopup="dialog">

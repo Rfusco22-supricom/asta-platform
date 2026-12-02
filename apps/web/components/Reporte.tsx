@@ -91,6 +91,8 @@ export function VistaReporte({
   const hayAlgo = totales.facturas > 0;
   const maxVendedor = Math.max(0, ...(datos.porVendedor ?? []).map((v) => v.facturado));
   const maxCliente = Math.max(0, ...datos.topClientes.map((c) => c.facturado));
+  // Las cifras de ASTA van sin la nota de debajo, a petición de Supricom (2026-12-02).
+  const conNotas = !soloAsta;
   const t = soloAsta
     ? {
         vacio: 'No hay ventas de ASTA en este periodo',
@@ -132,14 +134,14 @@ export function VistaReporte({
               icono="ventas"
               etiqueta={t.facturado}
               valor={moneyCompact(totales.facturado)}
-              nota={`en ${nombrePeriodo(datos.periodo.desde, datos.periodo.hasta)} · ${t.facturas}`}
+              nota={conNotas ? `en ${nombrePeriodo(datos.periodo.desde, datos.periodo.hasta)} · ${t.facturas}` : undefined}
             />
             <Metrica
               icono="cobrar"
               color="ambar"
               etiqueta={soloAsta ? 'Por cobrar de ASTA' : 'Por cobrar'}
               valor={moneyCompact(totales.porCobrar)}
-              nota={t.deuda}
+              nota={conNotas ? t.deuda : undefined}
               tono={!soloAsta && pctDeuda >= 30 ? 'mal' : undefined}
             />
             <Metrica
@@ -147,14 +149,14 @@ export function VistaReporte({
               color="violeta"
               etiqueta="Ticket promedio"
               valor={moneyCompact(totales.ticketPromedio)}
-              nota={t.ticket}
+              nota={conNotas ? t.ticket : undefined}
             />
             <Metrica
               icono="clientes"
               color="verde"
               etiqueta="Clientes que compraron"
               valor={totales.clientes.toLocaleString('es-VE')}
-              nota={t.clientes}
+              nota={conNotas ? t.clientes : undefined}
             />
           </section>
 
