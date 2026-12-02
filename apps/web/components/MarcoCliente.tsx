@@ -58,6 +58,13 @@ export function MarcoCliente({
             <img src="/asta-logo.png" alt="ASTA" />
           </span>
           <span className="marca-ambito">{ambito}</span>
+        </div>
+
+        <NavLateral grupos={grupos} plegado={plegado} contadores={contadores} />
+
+        {/* Al pie y no junto al logo: ahí «ADMINISTRACIÓN» lo empujaba fuera del
+            menú y en el del administrador no se veía. */}
+        <div className="lateral-pie">
           <button
             type="button"
             className="plegar"
@@ -69,10 +76,9 @@ export function MarcoCliente({
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 6l-6 6 6 6" />
             </svg>
+            <span className="plegar-texto">Plegar menú</span>
           </button>
         </div>
-
-        <NavLateral grupos={grupos} plegado={plegado} contadores={contadores} />
       </aside>
 
       {/* En estrecho el menú baja a pestañas fijas; en ancho, el CSS lo oculta. */}

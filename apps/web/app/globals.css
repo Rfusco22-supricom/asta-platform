@@ -995,20 +995,24 @@ tbody tr.linked:hover .cliente-nombre { color: var(--accent); }
   white-space: nowrap;
 }
 
+.lateral-pie { padding: 10px 12px 14px; border-top: 1px solid var(--vidrio-borde); }
 .plegar {
-  margin-left: auto;
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: transparent;
-  color: var(--text-3);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13.5px;
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s, transform 0.28s;
+  transition: background-color 0.15s, color 0.15s;
 }
+.plegar svg { flex: none; transition: transform 0.28s; }
 .plegar:hover { background: var(--vidrio-fuerte); color: var(--text); }
 .plegar:focus-visible { outline: 2px solid var(--cian); outline-offset: 1px; }
 
@@ -1062,7 +1066,10 @@ tbody tr.linked:hover .cliente-nombre { color: var(--accent); }
 .app[data-menu='plegado'] .marca-logo { width: 30px; height: 33.8px; }
 .app[data-menu='plegado'] .marca-logo img { width: 109.2px; left: -2.65px; top: -25.4px; }
 .app[data-menu='plegado'] .marca-ambito { display: none; }
-.app[data-menu='plegado'] .plegar { margin: 0; transform: rotate(180deg); }
+.app[data-menu='plegado'] .lateral-pie { padding: 10px 14px 14px; }
+.app[data-menu='plegado'] .plegar { justify-content: center; padding: 0; }
+.app[data-menu='plegado'] .plegar svg { transform: rotate(180deg); }
+.app[data-menu='plegado'] .plegar-texto { display: none; }
 .app[data-menu='plegado'] .nav { padding: 2px 14px 12px; }
 .app[data-menu='plegado'] .nav-titulo { height: 1px; padding: 0; margin: 4px 10px 12px; overflow: hidden; color: transparent; background: var(--border); }
 .app[data-menu='plegado'] .nav-item { justify-content: center; padding: 12px 0; }
@@ -1403,7 +1410,7 @@ html[data-presentacion='sin-resaltados'] main { filter: blur(9px); }
   .app[data-menu='plegado'] .marca-logo { width: 96px; height: 37.7px; }
   .app[data-menu='plegado'] .marca-logo img { width: 100.6px; left: -2.44px; top: -16.9px; }
   .app[data-menu='plegado'] .marca-ambito { display: inline; }
-  .lateral .nav, .plegar { display: none; }
+  .lateral .nav, .lateral-pie { display: none; }
 
   .cabecera { flex-wrap: wrap; padding: 4px 2px 16px; }
   .cabecera h1 { font-size: 23px; }
@@ -1623,7 +1630,7 @@ html[data-presentacion='sin-resaltados'] main { filter: blur(9px); }
 @keyframes paleta-fondo { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .app, .nav-item, .plegar, .pestana, .pestana-icono, .hoja-fondo, .hoja { transition: none; }
+  .app, .nav-item, .plegar, .plegar svg, .pestana, .pestana-icono, .hoja-fondo, .hoja { transition: none; }
   .paleta, .paleta-fondo, .menu-desplegable { animation: none; }
 }
 
@@ -3898,9 +3905,11 @@ html[data-cargando='navegando'] .contenido {
 .cat-nivel-regla { font-size: 11px; color: var(--text-3); }
 
 .cat-filtros { margin: 18px 0 12px; flex-wrap: wrap; }
+.cat-filtros-grupos { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 12px; }
+.cat-filtros-grupos .pi-vistas { max-width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.cat-filtros-grupos .pi-vistas::-webkit-scrollbar { display: none; }
+.cat-filtros-grupos .pi-vistas a { white-space: nowrap; }
 /* La compra media de las categorías, debajo de lo vendido en el mes. */
-.cat-media { margin: 10px 0 0; }
-.cat-media strong { color: var(--text); }
 
 /* La tabla del trimestre del programa: un punto por mes y qué pasa al cerrar. */
 .prog-puntos { display: inline-flex; gap: 5px; }
@@ -4686,6 +4695,27 @@ fieldset.solo-ver { border: 0; margin: 0; padding: 0; min-width: 0; }
 }
 .filtro-select:focus-within { border-color: color-mix(in srgb, var(--cian) 55%, transparent); }
 .filtro-select[aria-busy='true'] { opacity: .6; }
+/* Plegados: solo el icono, en un círculo; al pasar el ratón (o con el foco,
+   también mientras el desplegable está abierto) se abren como siempre. A
+   petición de Supricom (2026-12-02). En pantallas táctiles no hay «pasar el
+   ratón»: ahí siguen abiertos. */
+@media (hover: hover) and (pointer: fine) {
+  .filtro-select {
+    max-width: 40px;
+    padding: 0 0 0 12px;
+    overflow: hidden;
+    transition: max-width .25s ease, padding .25s ease, border-color .15s ease;
+  }
+  .filtro-select > svg { flex: none; }
+  .filtro-select .select { opacity: 0; transition: opacity .15s ease; }
+  .filtro-select:hover,
+  .filtro-select:focus-within { max-width: 320px; padding: 0 4px 0 14px; }
+  .filtro-select:hover .select,
+  .filtro-select:focus-within .select { opacity: 1; transition-delay: .08s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .filtro-select, .filtro-select .select { transition: none; }
+}
 .filtro-select .select {
   width: auto;
   height: 38px;

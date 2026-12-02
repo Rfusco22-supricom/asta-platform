@@ -89,14 +89,20 @@ export function TablaPrograma({ datos, filtro, base, conVendedor }: { datos: Pro
       <p className="panel-nota">
         Cumplir la cuota mensual, la del trimestre y el sell-out de los tres meses sube un nivel; fallar uno baja uno. «En juego»: todavía puede cumplir los tres.
       </p>
-      <nav className="pi-vistas cat-filtros" aria-label="Qué clientes ver">
-        {FILTROS_PROGRAMA.map((f) => (
-          <Link key={f.valor} href={`${base}?ver=${f.valor}`} aria-current={f.valor === filtro ? 'page' : undefined}>
-            {f.titulo}
-            <span className="pi-cuenta">{n(cuenta(f.valor))}</span>
-          </Link>
+      {/* Dos cápsulas, por situación y por nivel: en una sola, las nueve opciones
+          se partían en dos líneas dentro de una forma pensada para una. */}
+      <div className="cat-filtros-grupos" role="group" aria-label="Qué clientes ver">
+        {[FILTROS_PROGRAMA.slice(0, 4), FILTROS_PROGRAMA.slice(4)].map((grupo, i) => (
+          <nav key={i} className="pi-vistas" aria-label={i === 0 ? 'Por situación' : 'Por nivel'}>
+            {grupo.map((f) => (
+              <Link key={f.valor} href={`${base}?ver=${f.valor}`} aria-current={f.valor === filtro ? 'page' : undefined}>
+                {f.titulo}
+                <span className="pi-cuenta">{n(cuenta(f.valor))}</span>
+              </Link>
+            ))}
+          </nav>
         ))}
-      </nav>
+      </div>
 
       {filas.length === 0 ? (
         <div className="empty">Ningún cliente en esta lista.</div>

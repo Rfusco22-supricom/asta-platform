@@ -78,27 +78,23 @@ export default async function AgentesPage({ searchParams }: { searchParams: Prom
           color="violeta"
           etiqueta="Cartera total"
           valor={totales.clientes.toLocaleString('es-VE')}
-          nota="clientes asignados"
         />
         <Metrica
           icono="ventas"
           etiqueta="Vendido en ASTA"
           valor={moneyCompact(totales.facturado)}
-          nota="histórico, sin IVA"
         />
         <Metrica
           icono="cobrar"
           color="ambar"
           etiqueta="Por cobrar de ASTA"
           valor={moneyCompact(totales.porCobrar)}
-          nota="a hoy, la parte ASTA de lo que se debe"
         />
         <Metrica
           icono="candado"
           color="rosa"
           etiqueta="Sin acceso al panel"
           valor={String(totales.sinAcceso)}
-          nota="no pueden entrar"
           tono={totales.sinAcceso > 0 ? 'mal' : undefined}
         />
       </section>
