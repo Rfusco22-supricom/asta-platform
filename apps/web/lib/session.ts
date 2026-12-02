@@ -12,11 +12,13 @@ import { redirect } from 'next/navigation';
  *
  *   · `asta_at` — access token, 15 min. Es el que se manda en cada llamada.
  *   · `asta_rt` — refresh token, 30 días. Solo lo usa `middleware.ts` para
- *     renovar el anterior, y su `path` lo acota a esa ruta.
+ *     renovar el anterior, y `cerrarSesion` para revocarlo al salir.
  *
- * Separarlas permite que la de refresco no viaje en cada petición del panel,
+ * Separarlas permite que el middleware reciba el de refresco solo al renovar,
  * que es el punto de tener un access token corto.
  */
+
+const MIDDLEWARE_URL = process.env.MIDDLEWARE_URL ?? 'http://localhost:3001';
 
 export const COOKIE_ACCESS = 'asta_at';
 export const COOKIE_REFRESH = 'asta_rt';
@@ -92,4 +94,30 @@ export async function clearSession(): Promise<void> {
   for (const c of [COOKIE_ACCESS, COOKIE_REFRESH, COOKIE_USER]) {
     store.delete(c);
   }
+}
+
+/**
+ * Salir de verdad: revoca la sesión en el middleware y después borra las cookies.
+ *
+ * Borrar solo las cookies dejaba la sesión viva en el servidor hasta 30 días:
+ * seguía en «sesiones activas» y su refresh token valía para quien lo tuviera
+ * copiado. Si el middleware no responde se sale igual: no se retiene a nadie
+ * en el panel por un fallo de red.
+ */
+export async function cerrarSesion(): Promise<void> {
+  const refresh = (await cookies()).get(COOKIE_REFRESH)?.value;
+  if (refresh) {
+    try {
+      await fetch(`${MIDDLEWARE_URL}/api/v1/auth/logout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: refresh }),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(5_000),
+      });
+    } catch {
+      // Sin red, al menos se borran las cookies.
+    }
+  }
+  await clearSession();
 }

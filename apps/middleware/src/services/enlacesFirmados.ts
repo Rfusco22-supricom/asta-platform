@@ -125,11 +125,19 @@ export function verificarEnlace(token: string, ahoraSegundos = Math.floor(Date.n
 /**
  * Quita el token de una URL antes de que llegue a un log.
  *
- * `pino-http` registra `req.url`, y en la descarga la URL ES la credencial
- * durante 5 minutos. Un log se copia a un ticket sin pensarlo.
+ * `pino-http` registra `req.url`, y en estas rutas la URL ES la credencial:
+ *
+ *   · la descarga de una factura, durante 5 minutos;
+ *   · la invitación, durante 7 días: con ella se elige la contraseña de la cuenta;
+ *   · el restablecimiento de contraseña, durante 1 hora.
+ *
+ * Quien leyera el log —EasyPanel, un volcado pegado en un ticket— podía fijar
+ * la contraseña de otro antes que él. Un log se copia sin pensarlo.
  */
+const RUTAS_CON_TOKEN = /(\/(?:descargas\/facturas|auth\/invitation|auth\/reset-password)\/)[^/?#]+/;
+
 export function ocultarTokenDeUrl(url: string): string {
-  return url.replace(/(\/descargas\/facturas\/)[^/?#]+/, '$1[oculto]');
+  return url.replace(RUTAS_CON_TOKEN, '$1[oculto]');
 }
 
 /** Todo lo que no autoriza una descarga, salvo la caducidad. Siempre el mismo 404. */

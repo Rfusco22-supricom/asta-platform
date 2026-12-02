@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { clearSession } from '@/lib/session';
+import { cerrarSesion } from '@/lib/session';
 import { ambitoDe, navegacionDe } from '@/lib/navegacion';
 import { COOKIE_MENU } from '@/lib/menu';
 import { COOKIE_PRESENTACION, presentacionDe } from '@/lib/presentacion';
@@ -37,7 +37,7 @@ import { BuscadorCabecera } from './Paleta';
 
 async function salir() {
   'use server';
-  await clearSession();
+  await cerrarSesion();
   redirect('/login');
 }
 

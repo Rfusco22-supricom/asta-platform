@@ -9,6 +9,7 @@ import { emitirAccessToken } from '../auth/jwt.js';
 import { recordAudit } from './audit.service.js';
 import { olvidarPantalla } from './pantallas.js';
 import { autenticarEnOdoo, searchRead } from '../odoo/client.js';
+import { literalIlike } from '../odoo/literal.js';
 
 /**
  * Login, refresco y cierre de sesión.
@@ -95,7 +96,7 @@ function esPersonal(u: { role: AppRole; odooUserId: number | null }): u is typeo
  */
 async function personalPorLoginDeOdoo(login: string): Promise<UsuarioLogin | null> {
   try {
-    const usuarios = await searchRead<{ id: number }>('res.users', [['login', '=ilike', login]], ['id'], {
+    const usuarios = await searchRead<{ id: number }>('res.users', [['login', '=ilike', literalIlike(login)]], ['id'], {
       limit: 2,
       context: { active_test: false },
     });
@@ -417,6 +418,12 @@ async function emitirSesion(
 // Refresco con rotación
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * Cuánto se perdona que vuelva un refresh token recién rotado sin tomarlo por
+ * robo. Cubre las peticiones que un navegador manda a la vez con el mismo token.
+ */
+export const GRACIA_ROTACION_MS = 60_000;
+
 export class RefreshInvalido extends Error {
   readonly status = 401;
   readonly code = 'TOKEN_EXPIRED';
@@ -454,6 +461,15 @@ export async function refrescar(
   if (!sesion) throw new RefreshInvalido('desconocido');
 
   if (sesion.revokedAt) {
+    // Recién rotado: es la otra mitad de dos peticiones del MISMO navegador que
+    // salieron a la vez con el mismo token (la página, sus prefetch, el contador
+    // al volver a la pestaña). No es robo: esa petición falla y ya está. Contarlo
+    // como reuso cerraba todas las sesiones de la persona, en todos sus
+    // dispositivos, al azar. Un ladrón no gana nada con el margen: no recibe
+    // sesión, solo deja de disparar la alarma durante esos segundos.
+    if (sesion.revokedReason === 'rotated' && Date.now() - sesion.revokedAt.getTime() < GRACIA_ROTACION_MS) {
+      throw new RefreshInvalido('revocado');
+    }
     // Un token ya rotado que vuelve a aparecer es la señal clásica de robo.
     if (sesion.revokedReason === 'rotated') {
       await prisma.userSession.updateMany({
@@ -479,10 +495,14 @@ export async function refrescar(
 
   const nuevo = emitirSecreto();
   const nuevaSesion = await prisma.$transaction(async (tx) => {
-    await tx.userSession.update({
-      where: { id: sesion.id },
+    // Con la condición `revokedAt: null`: de dos refrescos simultáneos con el
+    // mismo token solo rota uno. Sin ella, los dos leían la sesión viva, los dos
+    // la «rotaban» y quedaban DOS sesiones válidas salidas de un solo token.
+    const rotada = await tx.userSession.updateMany({
+      where: { id: sesion.id, revokedAt: null },
       data: { revokedAt: new Date(), revokedReason: 'rotated', lastUsedAt: new Date() },
     });
+    if (rotada.count === 0) return null;
     return tx.userSession.create({
       data: {
         userId: sesion.userId,
@@ -496,6 +516,8 @@ export async function refrescar(
       select: { id: true },
     });
   });
+
+  if (!nuevaSesion) throw new RefreshInvalido('revocado');
 
   const accessToken = await emitirAccessToken({
     sub: sesion.user.id,
@@ -524,11 +546,15 @@ export async function refrescar(
 // Cierre
 // ─────────────────────────────────────────────────────────────────────────────
 
-export async function cerrarSesion(refreshToken: string): Promise<void> {
-  await prisma.userSession.updateMany({
-    where: { refreshTokenHash: hashSecreto(refreshToken), revokedAt: null },
+/** Cierra la sesión de ese refresh token. Devuelve su id, o `null` si no había sesión viva. */
+export async function cerrarSesion(refreshToken: string): Promise<string | null> {
+  const sesion = await prisma.userSession.findUnique({ where: { refreshTokenHash: hashSecreto(refreshToken) }, select: { id: true } });
+  if (!sesion) return null;
+  const r = await prisma.userSession.updateMany({
+    where: { id: sesion.id, revokedAt: null },
     data: { revokedAt: new Date(), revokedReason: 'logout' },
   });
+  return r.count > 0 ? sesion.id : null;
 }
 
 /** Cierra todas las sesiones. Se llama al cambiar la contraseña. */

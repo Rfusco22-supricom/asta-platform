@@ -1,6 +1,7 @@
 import type { AppRole } from '@prisma/client';
 import { prisma } from '../config/prisma.js';
 import { searchRead } from '../odoo/client.js';
+import { literalIlike } from '../odoo/literal.js';
 import { recordAudit } from './audit.service.js';
 
 /**
@@ -38,7 +39,7 @@ export class AccesoImposible extends Error {}
 
 /** El `res.users` con ese login. Solo lectura. */
 export async function usuarioOdooPorLogin(login: string): Promise<UsuarioOdoo[]> {
-  return searchRead<UsuarioOdoo>('res.users', [['login', '=ilike', login.trim()]], ['id', 'name', 'login', 'active', 'share', 'partner_id'], {
+  return searchRead<UsuarioOdoo>('res.users', [['login', '=ilike', literalIlike(login.trim())]], ['id', 'name', 'login', 'active', 'share', 'partner_id'], {
     limit: 2,
     context: { active_test: false },
   });

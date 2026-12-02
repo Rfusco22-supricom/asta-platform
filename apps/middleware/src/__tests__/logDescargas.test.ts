@@ -56,6 +56,8 @@ describe('#32 · Log de las descargas', () => {
     // Sin esta comprobación, un proceso que no llega a loguear nada también
     // "no contendría el token".
     expect(salida).toContain('/api/v1/descargas/facturas/[oculto]');
+    expect(salida).toContain('/api/v1/auth/invitation/[oculto]');
+    expect(salida).toContain('/api/v1/auth/reset-password/[oculto]');
     expect(salida).not.toContain('TOKENDEPRUEBA');
     expect(salida).not.toContain('FIRMADEPRUEBA');
   });
