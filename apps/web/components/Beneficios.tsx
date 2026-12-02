@@ -102,7 +102,6 @@ export function BeneficiosPorNivel() {
   return (
     <section className="panel benef-niveles" aria-labelledby="benef-niveles-titulo">
       <h2 id="benef-niveles-titulo">Beneficios por nivel</h2>
-      <p className="panel-nota">Lo que gana el cliente en cada nivel. Cada uno conserva los de los niveles de abajo; Cliente general no tiene beneficios.</p>
       <div className="benef-niveles-rejilla" data-publico>
         {niveles.map((nv) => (
           <div key={nv.clave} className="benef-nivel">

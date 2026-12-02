@@ -2,8 +2,6 @@ import Link from 'next/link';
 import { cuotasDe, reglaDe, type CategoriasAsta, type ClaveCategoria } from '@asta/shared-types';
 import { moneyCompact, moneyEntero } from '@/lib/formato';
 import { compraMediaDe } from '@/lib/meses';
-
-const mayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 import { COLORES_CATEGORIAS } from '@/components/tres/colores';
 
 /** El color de cada categoría, el mismo que su lámina en la pirámide 3D del Inicio. */
@@ -55,17 +53,12 @@ export function CaminoMeta({
 }) {
   const cifra = mes ? mes.vendido : datos.compraMensual;
   const avance = datos.meta > 0 ? Math.min(100, (cifra / datos.meta) * 100) : 0;
-  // Los que tienen acceso al panel, con nivel o sin él.
-  const enPrograma = datos.enPrograma ?? datos.porCategoria.filter((c) => c.categoria !== 'GENERAL').reduce((s, c) => s + c.clientes, 0);
   const falta = Math.max(0, datos.meta - cifra);
   return (
     <section className="panel cat-meta">
       <div className="cat-meta-cabeza">
         <div>
           <h2>Camino a {moneyEntero(datos.meta)} al mes</h2>
-          <p className="panel-nota">
-            {n(enPrograma)} {enPrograma === 1 ? 'cliente' : 'clientes'} en el programa
-          </p>
         </div>
         {enlace && (
           <Link className="dash-mas" href={enlace.href}>
@@ -96,11 +89,6 @@ export function CaminoMeta({
               ) : null;
             })}
           </div>
-        )}
-        {mes && (
-          <p className="panel-nota cat-media">
-            {mayuscula(compraMediaDe(datos.meses))}: <strong>{moneyCompact(datos.compraMensual)}</strong>. Con ella se miden las metas de cada nivel.
-          </p>
         )}
       </div>
 
