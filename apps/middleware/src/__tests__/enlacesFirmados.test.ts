@@ -81,7 +81,16 @@ describe('#32 · ocultarTokenDeUrl', () => {
     expect(oculta).not.toContain(token.split('.')[1]);
   });
 
+  it('tapa también el token de la invitación y del restablecimiento de contraseña', () => {
+    expect(ocultarTokenDeUrl('/api/v1/auth/invitation/TOKENSECRETO123')).toBe('/api/v1/auth/invitation/[oculto]');
+    expect(ocultarTokenDeUrl('/api/v1/auth/reset-password/TOKENSECRETO123?a=1')).toBe(
+      '/api/v1/auth/reset-password/[oculto]?a=1',
+    );
+  });
+
   it('no toca otras rutas', () => {
+    expect(ocultarTokenDeUrl('/api/v1/auth/login')).toBe('/api/v1/auth/login');
+    expect(ocultarTokenDeUrl('/api/v1/auth/forgot-password')).toBe('/api/v1/auth/forgot-password');
     expect(ocultarTokenDeUrl('/api/v1/public/invoices/5')).toBe('/api/v1/public/invoices/5');
   });
 });

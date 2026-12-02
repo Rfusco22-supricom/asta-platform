@@ -147,13 +147,16 @@ export async function postRefresh(req: Request, res: Response, next: NextFunctio
 
 export async function postLogout(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const token = req.cookies?.[COOKIE_REFRESH] as string | undefined;
-    if (token) await cerrarSesion(token);
+    // De la cookie, o del cuerpo: el panel cierra la sesión desde su servidor,
+    // que no tiene la cookie del middleware sino la suya (igual que `/refresh`).
+    const cuerpo = req.body?.refreshToken;
+    const token = (req.cookies?.[COOKIE_REFRESH] as string | undefined) ?? (typeof cuerpo === 'string' ? cuerpo : undefined);
+    const sid = token ? await cerrarSesion(token) : null;
     // OJO: la caché de `authJwt` va indexada por ID DE SESIÓN, no de usuario.
-    // Esto pasaba el `appUserId` y por tanto no borraba nada: el access token
-    // seguía siendo válido hasta 5 segundos después de cerrar sesión, porque la
-    // identidad cacheada se servía sin volver a mirar `revokedAt`.
-    if (req.identity?.sessionId) invalidarCacheSesion(req.identity.sessionId);
+    // Esta ruta no lleva `authJwt()`, así que el id sale de la sesión cerrada:
+    // sin esto el access token seguía valiendo hasta 5 segundos después de
+    // salir, porque la identidad cacheada se servía sin volver a mirar `revokedAt`.
+    if (sid) invalidarCacheSesion(sid);
 
     res.clearCookie(COOKIE_REFRESH, { path: '/api/v1/auth' });
     res.status(204).end();

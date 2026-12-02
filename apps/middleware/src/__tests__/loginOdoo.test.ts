@@ -24,6 +24,20 @@ const odoo = vi.hoisted(() => ({
   leer: vi.fn(),
 }));
 
+/** `=ilike` como en PostgreSQL: `%` y `_` son comodines, salvo escapados con `\`. */
+function comoIlike(patron: string): RegExp {
+  const literal = (c: string) => c.replace(/[.*+?^$|()[\]{}\\]/g, '\\$&');
+  let re = '';
+  for (let i = 0; i < patron.length; i++) {
+    const c = patron[i];
+    if (c === '\\' && i + 1 < patron.length) re += literal(patron[++i]);
+    else if (c === '%') re += '.*';
+    else if (c === '_') re += '.';
+    else re += literal(c);
+  }
+  return new RegExp(`^${re}$`, 'i');
+}
+
 vi.mock('../odoo/client.js', async (original) => {
   const real = await original<typeof import('../odoo/client.js')>();
   return {
@@ -31,8 +45,9 @@ vi.mock('../odoo/client.js', async (original) => {
     searchRead: odoo.leer.mockImplementation(async (modelo: string, dominio: Array<[string, string, unknown]>, campos: string[]) => {
       if (odoo.caido) throw new Error('Odoo caído (simulado)');
       if (modelo !== 'res.users') throw new Error(`consulta inesperada a ${modelo}`);
-      const [campo, , valor] = dominio[0];
-      const filas = [...odoo.usuarios.entries()].filter(([id, u]) => (campo === 'id' ? id === valor : u.login.toLowerCase() === String(valor).toLowerCase()));
+      const [campo, operador, valor] = dominio[0];
+      const casa = (login: string) => (operador === '=ilike' ? comoIlike(String(valor)).test(login) : login.toLowerCase() === String(valor).toLowerCase());
+      const filas = [...odoo.usuarios.entries()].filter(([id, u]) => (campo === 'id' ? id === valor : casa(u.login)));
       return filas.map(([id, u]) => Object.fromEntries([['id', id], ...campos.filter((c) => c !== 'id').map((c) => [c, (u as Record<string, unknown>)[c]])]));
     }),
     autenticarEnOdoo: odoo.autenticar.mockImplementation(async (login: string, password: string) => {
@@ -134,6 +149,14 @@ describe('#85 · Con la contraseña de Odoo', () => {
   it('también tecleando su LOGIN de Odoo, aunque no sea el correo del panel', async () => {
     const s = await login('VENTAS99@odoo.loginodoo.local', CLAVE_ODOO);
     expect(s.usuario.email).toBe('ventas99@panel.loginodoo.local');
+  });
+
+  it('`%` y `_` en lo tecleado no son comodines: no casan con el login de otro', async () => {
+    // Sin escapar, `ventas99%` casaba con `ventas99@odoo…` y el login seguía contra esa cuenta.
+    await falla(login('ventas99%', CLAVE_ODOO));
+    await falla(login('ventas9_@odoo.loginodoo.local', CLAVE_ODOO));
+    expect(odoo.autenticar).not.toHaveBeenCalled();
+    expect(odoo.leer).toHaveBeenCalledWith('res.users', [['login', '=ilike', 'ventas99\\%']], ['id'], expect.anything());
   });
 
   it('contraseña de Odoo equivocada: mensaje genérico', async () => {

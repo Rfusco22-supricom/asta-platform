@@ -10,6 +10,7 @@ import { TIPO_FACTURADO_LINEA, plegarPorTipo } from './criterioFacturacion.js';
 import { normalizarRif, rifUtilizable } from './duplicados.js';
 import { SIN_INTERCOMPANIA_LINEA } from './intercompania.js';
 import { dePantalla, olvidarPantalla } from './pantallas.js';
+import { comprobarTamanoZip, ZipDemasiadoGrande } from '../utils/zipSeguro.js';
 import { LINEA_ASTA } from './ventasAsta.service.js';
 
 /**
@@ -51,6 +52,13 @@ export class SellOutNoValido extends Error {
 
 /** Filas como mucho: una tienda tiene unos cientos de productos ASTA. */
 export const MAX_FILAS = 2000;
+
+/**
+ * Lo que puede ocupar el Excel DESCOMPRIMIDO. Una plantilla con `MAX_FILAS`
+ * filas y formato no llega a 2 MB; esto deja margen de sobra a un Excel real y
+ * corta uno preparado para agotar la memoria (ver `utils/zipSeguro.ts`).
+ */
+export const MAX_XLSX_DESCOMPRIMIDO = 25 * 1024 * 1024;
 /** Meses hacia atrás que se aceptan. */
 export const MESES_ATRAS = 24;
 /** Meses que enseña «Mi sell-out». */
@@ -171,6 +179,12 @@ export async function leerArchivo(nombre: string, base64: string): Promise<FilaL
   if (/\.csv$/i.test(nombre)) {
     tabla = tablaDeCsv(datos.toString('utf8'));
   } else if (/\.xlsx$/i.test(nombre)) {
+    try {
+      comprobarTamanoZip(datos, MAX_XLSX_DESCOMPRIMIDO);
+    } catch (e) {
+      if (e instanceof ZipDemasiadoGrande) throw new SellOutNoValido('El Excel es demasiado grande. Usa la plantilla y vuelve a subirlo.');
+      throw new SellOutNoValido('No se pudo abrir el Excel. Guárdalo como .xlsx y vuelve a subirlo.');
+    }
     const libro = new ExcelJS.Workbook();
     try {
       await libro.xlsx.load(datos as unknown as ArrayBuffer);
