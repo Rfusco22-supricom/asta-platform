@@ -67,7 +67,7 @@
   "dependencies": {
     "@prisma/client": "6.19.3",
     "xmlrpc": "^1.3.2",
-    "zod": "^4.6.0"
+    "zod": "^4.6.7"
   },
   "//prisma": "El CLI de prisma y @prisma/client se declaran AQUI, en la raiz, porque es donde vive prisma/schema.prisma. Prisma busca ambos paquetes en el directorio del schema; si no los encuentra intenta auto-instalarlos con `pnpm add` SIN el flag -w, y pnpm rechaza eso en la raiz de un workspace. Ese era el fallo de #12. No los muevas a apps/middleware sin mover tambien el schema."
 }
