@@ -8,6 +8,7 @@ import { Cifra } from '@/components/Cifras';
 import { getFacturasCliente, ApiError, esRedireccion, ContractError } from '@/lib/api';
 import { fecha, money } from '@/lib/formato';
 import { DIAS_VENCE_PRONTO, FACTURAS_POR_PAGINA, PAYMENT_STATE_LABEL, type PublicInvoice, type VistaFacturas } from '@asta/shared-types';
+import { hoyCaracas } from '@/lib/hoy';
 
 /**
  * «Mis facturas»: lo que el cliente debe de ASTA, lo que vence pronto y sus
@@ -17,11 +18,6 @@ import { DIAS_VENCE_PRONTO, FACTURAS_POR_PAGINA, PAYMENT_STATE_LABEL, type Publi
  */
 
 export const dynamic = 'force-dynamic';
-
-/** Hoy en Caracas, `YYYY-MM-DD`. */
-function hoyCaracas(): string {
-  return new Date(Date.now() - 4 * 3_600_000).toISOString().slice(0, 10);
-}
 
 function diasEntre(desde: string, hasta: string): number {
   return Math.round((Date.parse(`${hasta}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / 86_400_000);

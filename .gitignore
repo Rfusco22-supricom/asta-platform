@@ -61,3 +61,10 @@ odoo-config-*.json.gz
 # apps/web/public/, que es la única carpeta de la que Next sirve estáticos.
 /public/
 
+
+# Hojas de cálculo con datos de negocio (cifras, precios, clientes). El repo es
+# público: se trabajan en local y no se suben nunca. Si una hace falta como
+# plantilla, que viva sin datos reales y se añada con `git add -f`.
+*.xlsx
+*.xls
+*.xlsm

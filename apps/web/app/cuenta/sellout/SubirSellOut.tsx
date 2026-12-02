@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { TipoSellOut, ValidacionSellOut } from '@asta/shared-types';
 import { nombreMes } from '@/lib/meses';
+import { ahoraCaracas } from '@/lib/hoy';
 
 /**
  * Subir el sell-out de un mes: elegir mes y tipo, comprobar el archivo y, si
@@ -14,7 +15,7 @@ import { nombreMes } from '@/lib/meses';
 const n = (x: number) => x.toLocaleString('es-VE', { maximumFractionDigits: 2 });
 
 function mesesElegibles(): string[] {
-  const hoy = new Date();
+  const hoy = ahoraCaracas();
   return Array.from({ length: 13 }, (_, i) => {
     const d = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() - i, 1));
     return d.toISOString().slice(0, 7);

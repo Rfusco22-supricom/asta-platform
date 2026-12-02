@@ -1,4 +1,5 @@
 import type { SedeId } from '@asta/shared-types';
+import { ahoraCaracas } from './hoy';
 
 /**
  * Los atajos de periodo y la URL de los filtros (`components/Periodos.tsx`,
@@ -27,7 +28,7 @@ export const PRESETS = [
 
 export type Preset = (typeof PRESETS)[number]['clave'];
 
-export function fechasDe(preset: Preset, hoy = new Date()): { desde: string; hasta: string } {
+export function fechasDe(preset: Preset, hoy = ahoraCaracas()): { desde: string; hasta: string } {
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   const hasta = iso(hoy);
 

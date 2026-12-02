@@ -17,7 +17,7 @@ export function BuscadorClientes({
     const t = q.trim().toLowerCase();
     return (t ? clientes.filter((c) => c.nombre.toLowerCase().includes(t) || String(c.id) === t) : clientes).slice(0, 30);
   }, [q, clientes]);
-  const enlace = (c: { id: number; nombre: string }) => `/api/vista-cliente?id=${c.id}&nombre=${encodeURIComponent(c.nombre)}&a=${encodeURIComponent(destino)}`;
+  const enlace = (c: { id: number; nombre: string }) => `/api/vista-cliente?id=${c.id}&a=${encodeURIComponent(destino)}`;
 
   return (
     <div className="vista-buscador">

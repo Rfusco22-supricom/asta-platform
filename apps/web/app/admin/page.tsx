@@ -16,6 +16,7 @@ import { BarraAlertas } from '@/components/alertas/BarraAlertas';
 import { Concentracion, Ritmo, Tendencia, resumenAlertas } from '@/components/alertas/DetalleAlertas';
 import { money, moneyCompact } from '@/lib/formato';
 import { Cifra } from '@/components/Cifras';
+import { hoyCaracas } from '@/lib/hoy';
 
 /**
  * Inicio del administrador: cómo va ASTA.
@@ -157,7 +158,7 @@ async function Meta({ token, rango }: { token: string; rango: Rango }) {
   const delMes = { desde: `${rango.hasta.slice(0, 7)}-01`, hasta: rango.hasta };
   const [r, ventas] = await Promise.all([intentar(() => getCategoriasAstaEmpresa(token)), intentar(() => getReporteEmpresa(token, delMes, null))]);
   if (!r) return <Fallo area="meta" titulo="Camino a la meta" />;
-  const enCurso = rango.hasta.slice(0, 7) === new Date().toISOString().slice(0, 7);
+  const enCurso = rango.hasta.slice(0, 7) === hoyCaracas().slice(0, 7);
   const mes = ventas ? { vendido: ventas.totales.facturado, nombre: nombrePeriodo(delMes.desde, delMes.hasta), enCurso } : null;
   return <HeroMeta datos={r} alcance="empresa" base="/admin/categorias" mes={mes} />;
 }

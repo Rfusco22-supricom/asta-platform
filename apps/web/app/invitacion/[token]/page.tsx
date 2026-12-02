@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { LONGITUD_MINIMA_CONTRASENA } from '@asta/shared-types';
 import { PantallaAcceso } from '@/components/acceso/PantallaAcceso';
+import { tokenDeEnlace } from '@/lib/tokenEnlace';
 
 /**
  * Aceptación de invitación (issue #16).
@@ -31,30 +32,35 @@ interface Props {
 }
 
 export default async function InvitacionPage({ params, searchParams }: Props) {
-  const { token } = await params;
+  const token = tokenDeEnlace((await params).token);
   const { error } = await searchParams;
 
   let datos: z.infer<typeof validacionSchema>['data'] | null = null;
   let motivo: string | null = null;
 
-  try {
-    const res = await fetch(`${MIDDLEWARE_URL}/api/v1/auth/invitation/${token}`, {
-      cache: 'no-store',
-    });
-    const body = await res.json().catch(() => null);
-    if (res.ok) {
-      const p = validacionSchema.safeParse(body);
-      if (p.success) datos = p.data.data;
-      else motivo = 'El servidor devolvió una respuesta inesperada.';
-    } else {
-      motivo = body?.error?.message ?? 'Esta invitación no es válida.';
+  if (!token) {
+    motivo = 'Este enlace no es válido.';
+  } else {
+    try {
+      const res = await fetch(`${MIDDLEWARE_URL}/api/v1/auth/invitation/${token}`, {
+        cache: 'no-store',
+      });
+      const body = await res.json().catch(() => null);
+      if (res.ok) {
+        const p = validacionSchema.safeParse(body);
+        if (p.success) datos = p.data.data;
+        else motivo = 'El servidor devolvió una respuesta inesperada.';
+      } else {
+        motivo = body?.error?.message ?? 'Esta invitación no es válida.';
+      }
+    } catch {
+      motivo = 'No se pudo contactar con el servidor. Inténtalo en unos minutos.';
     }
-  } catch {
-    motivo = 'No se pudo contactar con el servidor. Inténtalo en unos minutos.';
   }
 
   async function aceptar(formData: FormData) {
     'use server';
+    if (!token) redirect('/login');
     const password = String(formData.get('password') ?? '');
     const repetir = String(formData.get('repetir') ?? '');
 

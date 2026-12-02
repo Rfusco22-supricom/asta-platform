@@ -6,6 +6,7 @@ import { FILTROS_PROGRAMA, TablaPrograma } from '@/components/ProgramaStaff';
 import { Periodos } from '@/components/Periodos';
 import { getCategoriasAstaEmpresa, getProgramaEmpresa, getReporteEmpresa, ApiError, esRedireccion, ContractError } from '@/lib/api';
 import { nombrePeriodo } from '@/lib/meses';
+import { hoyCaracas } from '@/lib/hoy';
 
 /**
  * El programa de ASTA de toda la empresa: cómo va el conjunto hacia la meta
@@ -36,7 +37,7 @@ function Tabla({ programa, ...resto }: { programa: Awaited<ReturnType<typeof get
 
 /** El mes en curso, del día 1 a hoy. */
 function mesEnCurso(): { desde: string; hasta: string } {
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = hoyCaracas();
   return { desde: `${hoy.slice(0, 7)}-01`, hasta: hoy };
 }
 
@@ -47,7 +48,7 @@ export default async function CategoriasAdminPage({ searchParams }: { searchPara
   const rango = desde && hasta && /^\d{4}-\d{2}-\d{2}$/.test(desde) && /^\d{4}-\d{2}-\d{2}$/.test(hasta) ? { desde, hasta } : mesEnCurso();
   // El mes del filtro, como en el Inicio: el último del periodo.
   const delMes = { desde: `${rango.hasta.slice(0, 7)}-01`, hasta: rango.hasta };
-  const enCurso = rango.hasta.slice(0, 7) === new Date().toISOString().slice(0, 7);
+  const enCurso = rango.hasta.slice(0, 7) === hoyCaracas().slice(0, 7);
 
   // La tabla y lo vendido en el mes van aparte: si fallan, la meta sale igual.
   const programa = getProgramaEmpresa(sesion.accessToken).catch(() => null);

@@ -1,3 +1,5 @@
+import { ahoraCaracas } from './hoy';
+
 /**
  * Meses «YYYY-MM»: sus nombres y su rango de fechas.
  *
@@ -57,7 +59,7 @@ function mesCorto(periodo: string): string {
  * «nov 2025 – oct 2026».
  * Un rango que no empieza el día 1 o no acaba a fin de mes (o hoy), con fechas.
  */
-export function nombrePeriodo(desde: string, hasta: string, hoy = new Date()): string {
+export function nombrePeriodo(desde: string, hasta: string, hoy = ahoraCaracas()): string {
   const enCurso = hasta === hoyIso(hoy);
   const empiezaMes = desde.endsWith('-01');
   const acabaMes = hasta === finDeMes(hasta) || enCurso;
@@ -74,18 +76,18 @@ export function nombrePeriodo(desde: string, hasta: string, hoy = new Date()): s
 }
 
 /** Los últimos `n` meses «YYYY-MM», del más reciente al más antiguo. */
-export function ultimosMeses(n: number, hoy = new Date()): string[] {
+export function ultimosMeses(n: number, hoy = ahoraCaracas()): string[] {
   return Array.from({ length: n }, (_, i) => new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() - i, 1)).toISOString().slice(0, 7));
 }
 
 /** Un mes entero, o hasta hoy si es el mes en curso. */
-export function rangoDelMes(periodo: string, hoy = new Date()): { desde: string; hasta: string } {
+export function rangoDelMes(periodo: string, hoy = ahoraCaracas()): { desde: string; hasta: string } {
   const r = rangoDeMes(periodo)!;
   return { desde: r.desde, hasta: r.hasta > hoyIso(hoy) ? hoyIso(hoy) : r.hasta };
 }
 
 /** Un año entero, o hasta hoy si es el año en curso. */
-export function rangoDelAnio(anio: number, hoy = new Date()): { desde: string; hasta: string } {
+export function rangoDelAnio(anio: number, hoy = ahoraCaracas()): { desde: string; hasta: string } {
   const hasta = `${anio}-12-31`;
   return { desde: `${anio}-01-01`, hasta: hasta > hoyIso(hoy) ? hoyIso(hoy) : hasta };
 }

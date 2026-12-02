@@ -153,7 +153,7 @@ export default async function FichaCliente({ params, searchParams }: Props) {
           {/* El panel del cliente tal como lo ve él, solo lectura (ver `/api/vista-cliente`):
               el administrador para revisarlo, el vendedor para hacerle la demostración. */}
           {(sesion.usuario.role === 'SUPERADMIN' || sesion.usuario.role === 'VENDEDOR') && (
-            <a className="ficha-odoo" href={`/api/vista-cliente?id=${partnerId}&nombre=${encodeURIComponent(nombre)}&a=/cuenta/metricas`}>
+            <a className="ficha-odoo" href={`/api/vista-cliente?id=${partnerId}&a=/cuenta/metricas`}>
               Ver su panel
             </a>
           )}

@@ -6,6 +6,7 @@ import type { SedeId } from '@asta/shared-types';
 import { nombreMes, nombrePeriodo, rangoDelAnio, rangoDelMes, ultimosMeses } from '@/lib/meses';
 import { PRESETS, fechasDe, urlCon } from '@/lib/periodos';
 import { empezarCarga } from './CargaGlobal';
+import { ahoraCaracas } from '@/lib/hoy';
 
 /**
  * El desplegable de periodo de `Periodos`: los atajos, los últimos meses y los
@@ -19,7 +20,7 @@ const ANIOS = 3;
 export function ElegirPeriodo({ base, periodo, sede }: { base: string; periodo: { desde: string; hasta: string }; sede: SedeId | null }) {
   const router = useRouter();
   const [cargando, iniciar] = useTransition();
-  const hoy = new Date();
+  const hoy = ahoraCaracas();
   const opciones = [
     ...PRESETS.map((p) => ({ valor: `p:${p.clave}`, etiqueta: p.etiqueta, rango: fechasDe(p.clave, hoy), grupo: 'atajo' as const })),
     ...ultimosMeses(MESES, hoy).map((m) => ({ valor: `m:${m}`, etiqueta: nombreMes(m), rango: rangoDelMes(m, hoy), grupo: 'mes' as const })),

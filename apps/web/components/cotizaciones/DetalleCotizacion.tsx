@@ -6,6 +6,7 @@ import { Marco } from '@/components/Marco';
 import { Cifra } from '@/components/Cifras';
 import { ApiError, esRedireccion, getCotizacion } from '@/lib/api';
 import { fecha, money } from '@/lib/formato';
+import { hoyCaracas } from '@/lib/hoy';
 
 /**
  * La página de una cotización: a quién, de quién, cuánto espera y sus
@@ -36,7 +37,7 @@ export async function DetalleCotizacion({ sesion, id, alcance, volver }: { sesio
     );
   }
   const unidades = c.lineas.reduce((s, l) => s + l.cantidad, 0);
-  const vencida = c.vence !== null && c.vence < new Date().toISOString().slice(0, 10);
+  const vencida = c.vence !== null && c.vence < hoyCaracas();
 
   return (
     <Marco usuario={sesion.usuario} titulo={`Cotización ${c.folio}`}>
