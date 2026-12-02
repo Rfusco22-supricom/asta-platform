@@ -17,7 +17,7 @@ import { Cifra, type ColorCifra, type IconoCifra } from '@/components/Cifras';
  *      con nombre y apellido.
  *   3. ¿Qué se mira y qué se pulsa?
  *
- * El endpoint es de Lino (#117); aquí solo se pinta.
+ * El endpoint es el de #117; aquí solo se pinta.
  */
 
 export const dynamic = 'force-dynamic';

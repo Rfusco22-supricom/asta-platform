@@ -3,6 +3,7 @@ import { Marco } from '@/components/Marco';
 import { Sedes, sedeDeParams } from '@/components/Sedes';
 import { getAstaEmpresa, ApiError, esRedireccion, ContractError } from '@/lib/api';
 import { moneyCompact } from '@/lib/formato';
+import { filasTablaAsta } from './filasTabla';
 import { TablaAsta } from './TablaAsta';
 import { Cifra } from '@/components/Cifras';
 
@@ -61,7 +62,7 @@ export default async function AstaPage({ searchParams }: { searchParams: Promise
         />
       </section>
 
-      <TablaAsta filas={filas} conVendedor />
+      <TablaAsta filas={filasTablaAsta(filas, true)} conVendedor />
     </Marco>
   );
 }

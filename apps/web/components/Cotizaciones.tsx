@@ -5,6 +5,7 @@ import { CargandoEnlace } from '@/components/CargandoEnlace';
 import { urlCon } from '@/components/Sedes';
 import { moneyCompact, moneyEntero } from '@/lib/formato';
 import { nombrePeriodo } from '@/lib/meses';
+import { hoyCaracas } from '@/lib/hoy';
 
 /**
  * Las cotizaciones de ASTA, para el administrador (toda la empresa) y para el
@@ -123,7 +124,7 @@ export function ListaCotizaciones({
               </thead>
               <tbody>
                 {filas.map((c) => {
-                  const vencida = c.vence !== null && c.vence < new Date().toISOString().slice(0, 10);
+                  const vencida = c.vence !== null && c.vence < hoyCaracas();
                   return (
                     <tr key={c.id}>
                       <td className="c-cliente">

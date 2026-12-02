@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import type { OportunidadAsta } from '@asta/shared-types';
 import { money, moneyEntero } from '@/lib/formato';
 import { Avatar } from '@/components/Avatar';
+import type { FilaTablaAsta } from './filasTabla';
 
 /**
  * Los clientes y lo que compran de ASTA, del que más al que menos.
@@ -19,7 +19,8 @@ export function TablaAsta({
   filas,
   conVendedor,
 }: {
-  filas: OportunidadAsta[];
+  /** Ya recortadas en el servidor con `filasTablaAsta`: nada de otras marcas. */
+  filas: FilaTablaAsta[];
   /** El administrador ve de quién es cada cliente; el vendedor no lo necesita. */
   conVendedor: boolean;
 }) {
@@ -40,12 +41,12 @@ export function TablaAsta({
     // convencer de cambiar, hay que conseguir la primera prueba.
     // Sin ASTA: en el orden en que llegan (los que más compran, primero).
     // Todos: del que más ASTA compra al que menos.
-    if (soloSinAsta) r = r.filter((o) => o.asta === 0 && o.competencia > 0);
+    if (soloSinAsta) r = r.filter((o) => o.asta === 0 && o.compraOtras);
     else r = [...r].sort((a, b) => b.asta - a.asta);
     return r;
   }, [filas, busca, soloSinAsta]);
 
-  const sinAsta = filas.filter((o) => o.asta === 0 && o.competencia > 0).length;
+  const sinAsta = filas.filter((o) => o.asta === 0 && o.compraOtras).length;
 
   return (
     <>

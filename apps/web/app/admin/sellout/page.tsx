@@ -5,6 +5,7 @@ import { Cifra } from '@/components/Cifras';
 import { InsigniaCategoria } from '@/components/Categorias';
 import { getSellOutEmpresa, ApiError, esRedireccion, ContractError } from '@/lib/api';
 import { etiquetaMes, nombreMes } from '@/lib/meses';
+import { ahoraCaracas } from '@/lib/hoy';
 
 /**
  * ASTA → Sell-out: lo que reportan vender los clientes en un mes, el
@@ -17,7 +18,7 @@ export const dynamic = 'force-dynamic';
 const n = (x: number | null) => (x === null ? '—' : x.toLocaleString('es-VE', { maximumFractionDigits: 2 }));
 
 function ultimosMeses(): string[] {
-  const hoy = new Date();
+  const hoy = ahoraCaracas();
   return Array.from({ length: 6 }, (_, i) => new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() - 1 - i, 1)).toISOString().slice(0, 7));
 }
 

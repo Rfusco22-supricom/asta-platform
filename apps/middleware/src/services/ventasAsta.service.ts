@@ -20,8 +20,9 @@ import { compras, deSede, enRango, smartbit, ventasDeClientes, ventasSmartbitDeC
  * Las ventas a empresas del grupo no cuentan (`intercompania.ts`): ni aquí ni
  * en nada que parta de `LINEAS_ASTA`.
  *
- * Medido el 5-oct-2026 en la cartera de DANIEL ESPINOZA: 22.710 de ASTA frente
- * a 1.019.792 de facturación total, y 41 clientes con ASTA de 94 con facturas.
+ * Medido en octubre de 2026 en la cartera de un vendedor: lo de ASTA era una
+ * parte pequeña de su facturación total, y menos de la mitad de sus clientes
+ * con facturas habían comprado ASTA alguna vez.
  */
 
 /** Una línea es de ASTA si su producto es de la marca propia. */

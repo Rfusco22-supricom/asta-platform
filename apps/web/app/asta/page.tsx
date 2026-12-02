@@ -3,6 +3,7 @@ import { Marco } from '@/components/Marco';
 import { getAstaCartera, ApiError, esRedireccion, ContractError } from '@/lib/api';
 import { moneyCompact } from '@/lib/formato';
 import { Cifra } from '@/components/Cifras';
+import { filasTablaAsta } from '../admin/asta/filasTabla';
 import { TablaAsta } from '../admin/asta/TablaAsta';
 import { PestanasReportes } from '@/components/PestanasReportes';
 
@@ -68,7 +69,7 @@ export default async function AstaCarteraPage() {
         <Cifra icono="diana" color="violeta" etiqueta="Nunca han comprado ASTA" valor={totales.sinAsta} nota="clientes tuyos que compran consumibles" />
       </section>
 
-      <TablaAsta filas={filas} conVendedor={false} />
+      <TablaAsta filas={filasTablaAsta(filas, false)} conVendedor={false} />
     </Marco>
   );
 }

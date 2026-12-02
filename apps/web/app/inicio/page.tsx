@@ -16,6 +16,7 @@ import { PuestoSede } from '@/components/inicio/PuestoSede';
 import { MostrarAplicacion } from '@/components/MostrarAplicacion';
 import { getCategoriasAstaCartera, getReporteCartera } from '@/lib/api';
 import { money, moneyCompact } from '@/lib/formato';
+import { hoyCaracas } from '@/lib/hoy';
 
 /**
  * «Hoy», la portada del vendedor: cómo va su cartera y a quién llamar hoy.
@@ -51,7 +52,7 @@ async function Meta({ token, rango }: { token: string; rango: { desde: string; h
   const delMes = { desde: `${rango.hasta.slice(0, 7)}-01`, hasta: rango.hasta };
   const [r, ventas] = await Promise.all([intentar(() => categorias(token)), intentar(() => getReporteCartera(token, delMes))]);
   if (!r) return <Fallo area="meta" titulo="Tu cartera en ASTA" />;
-  const enCurso = rango.hasta.slice(0, 7) === new Date().toISOString().slice(0, 7);
+  const enCurso = rango.hasta.slice(0, 7) === hoyCaracas().slice(0, 7);
   const mes = ventas ? { vendido: ventas.totales.facturado, nombre: nombrePeriodo(delMes.desde, delMes.hasta), enCurso } : null;
   return <HeroMeta datos={r} alcance="cartera" base="/categorias" mes={mes} />;
 }

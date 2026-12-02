@@ -5,6 +5,7 @@ import { esRedireccion, type Reporte } from '@/lib/api';
 import { moneyCompact, moneyEntero } from '@/lib/formato';
 import { compraMediaDe } from '@/lib/meses';
 import { PiramideCategorias, type NivelPiramide } from './PiramideCategorias';
+import { hoyCaracas } from '@/lib/hoy';
 
 /**
  * Las piezas comunes de los dos Inicios: el del administrador (`/admin`, toda la
@@ -46,7 +47,7 @@ export function Esqueleto({ area, alto = 120 }: { area: string; alto?: number })
 
 /** El último mes COMPLETO frente al anterior: el mes en curso todavía no se puede comparar. */
 export function ultimoMes(serie: Reporte['serieMensual']) {
-  const hoy = new Date().toISOString().slice(0, 7);
+  const hoy = hoyCaracas().slice(0, 7);
   const completos = serie.filter((p) => p.periodo < hoy);
   const ultimo = completos.at(-1);
   const previo = completos.at(-2);
