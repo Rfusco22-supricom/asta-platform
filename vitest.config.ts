@@ -14,6 +14,7 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
   test: {
-    include: ['scripts/**/*.test.ts'],
+    // Más la lógica pura del panel que no depende de Next (`apps/web/lib`).
+    include: ['scripts/**/*.test.ts', 'apps/web/lib/**/*.test.ts'],
   },
 });

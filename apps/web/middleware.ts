@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { vieneDeOtroSitio } from './lib/origen';
 
 /**
  * Renueva el access token antes de que la página se renderice.
@@ -86,6 +87,13 @@ async function pedirRenovacion(refresh: string): Promise<Renovacion> {
 }
 
 export async function middleware(req: NextRequest) {
+  // Una petición que cambia algo en `/api/*` tiene que venir del propio panel
+  // (CSRF, ver `lib/origen.ts`). Antes que la sesión: no se renueva nada para
+  // una petición que se va a rechazar.
+  if (req.nextUrl.pathname.startsWith('/api/') && vieneDeOtroSitio(req.method, req.headers)) {
+    return NextResponse.json({ error: { code: 'FORBIDDEN', message: 'Petición rechazada: no viene del panel.' } }, { status: 403 });
+  }
+
   const access = req.cookies.get(COOKIE_ACCESS)?.value;
   const refresh = req.cookies.get(COOKIE_REFRESH)?.value;
 
