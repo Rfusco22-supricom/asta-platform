@@ -1,9 +1,9 @@
 import { executeKw, readGroup, searchRead, type OdooDomain } from '../odoo/client.js';
 import { listarNotas, type Nota } from './notes.service.js';
 import { FACTURA, TIPO_FACTURADO_LINEA, plegarPorTipo } from './criterioFacturacion.js';
-import { compras, ventasSmartbitDeCliente } from './smartbit.service.js';
+import { compras, enRango, ventasSmartbitDeCliente } from './smartbit.service.js';
 import { dePantalla } from './pantallas.js';
-import { FACTURA_CON_ASTA, LINEA_ASTA } from './ventasAsta.service.js';
+import { FACTURA_CON_ASTA, LINEA_ASTA, delVendedorDesdeFactura, delVendedorDesdeLinea, deVendedor, usuariosActivos } from './ventasAsta.service.js';
 import { SIN_INTERCOMPANIA, SIN_INTERCOMPANIA_LINEA } from './intercompania.js';
 
 /**
@@ -110,8 +110,23 @@ function partirNombre(display: string): { sku: string | null; nombre: string } {
   return m ? { sku: m[1], nombre: m[2] || display } : { sku: null, nombre: display };
 }
 
+/**
+ * Para quién y de qué periodo es el perfil.
+ *
+ *   · `vendedor`: solo lo que le compró a él (decisión del 11-dic-2026, ver
+ *     `delVendedorDesdeLinea`), también la última compra. Sin él, todo: lo que
+ *     ven el administrador y el propio cliente.
+ *   · `desde`/`hasta`: el periodo de «Qué compra», el filtro de la ficha. La
+ *     última compra no lo mira: «cuánto hace que no compra» es hasta hoy.
+ */
+export interface OpcionesPerfil {
+  vendedor?: number | null;
+  desde?: string;
+  hasta?: string;
+}
+
 /** Lo que el perfil lee de Odoo y de Smartbit: todo menos las notas. */
-async function leerPerfilDeOdoo(partnerId: number) {
+async function leerPerfilDeOdoo(partnerId: number, { vendedor = null, desde, hasta }: OpcionesPerfil) {
   // Las sucursales cuentan como compras del mismo cliente.
   const familia = await executeKw<number[]>('res.partner', 'search', [
     [['id', 'child_of', partnerId]],
@@ -127,12 +142,14 @@ async function leerPerfilDeOdoo(partnerId: number) {
     LINEA_ASTA,
     // Y sin intercompañía, como las cifras de la cartera (`intercompania.ts`).
     SIN_INTERCOMPANIA_LINEA,
+    ...(vendedor === null ? [] : delVendedorDesdeLinea(vendedor)),
   ];
+  const delPeriodo: OdooDomain = [...(desde ? [['invoice_date', '>=', desde] as OdooDomain[number]] : []), ...(hasta ? [['invoice_date', '<=', hasta] as OdooDomain[number]] : [])];
 
   const [grupos, ultimas, ventasSb] = await Promise.all([
     readGroup<LineGroup>(
       'account.move.line',
-      lineasBase,
+      [...lineasBase, ...delPeriodo],
       ['quantity:sum', 'price_subtotal:sum'],
       // `move_type` para restar las devoluciones: en las líneas, cantidad e
       // importe vienen en positivo también en las notas de crédito (#26).
@@ -148,11 +165,12 @@ async function leerPerfilDeOdoo(partnerId: number) {
         ['state', '=', 'posted'],
         FACTURA_CON_ASTA,
         SIN_INTERCOMPANIA,
+        ...(vendedor === null ? [] : delVendedorDesdeFactura(vendedor)),
       ],
       ['invoice_date'],
       { limit: 1, order: 'invoice_date desc, id desc' },
     ),
-    ventasSmartbitDeCliente(partnerId),
+    Promise.all([ventasSmartbitDeCliente(partnerId), usuariosActivos()]).then(([vs, activos]) => vs.filter((v) => deVendedor(v, vendedor, activos))),
   ]);
   return { grupos, ultimas, ventasSb };
 }
@@ -170,11 +188,12 @@ export async function getClientProfile(
   partnerId: number,
   lectorId: string,
   limiteTop = 5,
+  opciones: OpcionesPerfil = {},
 ): Promise<ClientProfile> {
   // En paralelo: Odoo y las notas son sistemas distintos y esperar uno para
   // empezar el otro no tiene sentido.
   const [compras, notas] = await Promise.all([
-    perfilDeCompras(partnerId, limiteTop),
+    perfilDeCompras(partnerId, limiteTop, opciones),
     listarNotas(partnerId, lectorId).catch(() => [] as Nota[]),
   ]);
   return { ...compras, notas, notasDisponibles: true };
@@ -187,6 +206,7 @@ export async function getClientProfile(
 export async function perfilDeCompras(
   partnerId: number,
   limiteTop = 5,
+  opciones: OpcionesPerfil = {},
 ): Promise<Omit<ClientProfile, 'notas' | 'notasDisponibles'>> {
   if (!Number.isInteger(partnerId) || partnerId <= 0) {
     throw new TypeError(`partnerId inválido: ${partnerId}`);
@@ -194,7 +214,11 @@ export async function perfilDeCompras(
 
   // Lo de Odoo se guarda un rato (`pantallas.ts`); las notas no, que las
   // escribe el propio vendedor y tiene que verlas al volver.
-  const { grupos, ultimas, ventasSb } = await dePantalla(`cliente:${partnerId}:perfil`, () => leerPerfilDeOdoo(partnerId));
+  const { vendedor = null, desde, hasta } = opciones;
+  const { grupos, ultimas, ventasSb } = await dePantalla(`cliente:${partnerId}:perfil:${vendedor ?? 'todos'}:${desde ?? ''}:${hasta ?? ''}`, () =>
+    leerPerfilDeOdoo(partnerId, opciones),
+  );
+  const delPeriodo = ventasSb.filter((v) => enRango(v, { desde, hasta }));
 
   const nombreProducto = new Map<number, string>();
   for (const g of grupos) if (g.product_id) nombreProducto.set(g.product_id[0], g.product_id[1]);
@@ -208,7 +232,7 @@ export async function perfilDeCompras(
     const { sku, nombre } = partirNombre(nombreProducto.get(id) ?? '');
     porProducto.set(`p${id}`, { productId: id, sku, nombre, cantidad: sumas.quantity, monto: sumas.price_subtotal });
   }
-  for (const v of ventasSb) {
+  for (const v of delPeriodo) {
     const clave = v.productId ? `p${v.productId}` : `s${v.sku ?? v.articulo}`;
     const p = porProducto.get(clave) ?? { productId: v.productId, sku: v.sku, nombre: v.articulo, cantidad: 0, monto: 0 };
     p.cantidad += v.unidades;

@@ -89,7 +89,7 @@ export default async function FichaCliente({ params, searchParams }: Props) {
         desde,
         hasta,
       }),
-      getClientProfile(sesion.accessToken, partnerId).catch(() => null),
+      getClientProfile(sesion.accessToken, partnerId, { desde, hasta }).catch(() => null),
       // Se degrada solo, igual que el perfil: el aviso de duplicados es
       // importante, pero no vale dejar sin ficha a nadie si Odoo tarda.
       getDuplicados(sesion.accessToken, partnerId).catch(() => null),
@@ -320,7 +320,7 @@ export default async function FichaCliente({ params, searchParams }: Props) {
       {/* ── Qué compra: sus productos y el mes a mes ──────────────────────── */}
       {pestana === 'compras' && (
         <>
-          {perfil ? <QueCompra perfil={perfil} /> : <div className="notice">No se pudo leer qué compra ahora.</div>}
+          {perfil ? <QueCompra perfil={perfil} conFiltro={hayFiltro} /> : <div className="notice">No se pudo leer qué compra ahora.</div>}
           <section className="panel">
             <h2>ASTA mes a mes</h2>
             <GraficaMensual puntos={f.serieMensual ?? []} />

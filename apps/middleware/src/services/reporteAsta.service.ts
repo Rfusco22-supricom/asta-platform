@@ -1,11 +1,24 @@
-import { readGroup, searchRead } from '../odoo/client.js';
+import { readGroup, searchRead, type OdooDomain } from '../odoo/client.js';
 import { cuotaAsta, productosEnCompetencia } from './asta.service.js';
 import { FACTURA, NOTA_DE_CREDITO } from './criterioFacturacion.js';
 import { carteraDe, mesDelGrupo, mesesDe, totalDeProductos, type RangoFechas, type Reporte } from './reportes.service.js';
 import { enSede } from './sede.js';
-import { claveCompra, compras, deSede, enRango as enRangoSb, smartbit, type VentaSmartbit } from './smartbit.service.js';
+import { claveCompra, compras, deSede, enRango as enRangoSb, smartbit, ventasDeClientes, type Smartbit, type VentaSmartbit } from './smartbit.service.js';
 import { SIN_INTERCOMPANIA } from './intercompania.js';
-import { FACTURA_CON_ASTA, LINEAS_ASTA, carteraDesdeFactura, carteraDesdeLinea, saldoAsta, saldoAstaPorCliente } from './ventasAsta.service.js';
+import {
+  FACTURA_CON_ASTA,
+  FUERA_DE_CARTERA,
+  LINEAS_ASTA,
+  SIN_VENDEDOR,
+  delVendedorDesdeFactura,
+  delVendedorDesdeLinea,
+  deVendedor,
+  duenoDeLaVenta,
+  saldoAsta,
+  saldoAstaPorCliente,
+  usuariosActivos,
+} from './ventasAsta.service.js';
+import { idsDeCartera } from './partners.service.js';
 import { limpiarEspacios, nombrePersona, type FacturaDelVendedor, type FacturasDelVendedor, type SedeId } from '@asta/shared-types';
 
 /**
@@ -19,9 +32,10 @@ import { limpiarEspacios, nombrePersona, type FacturaDelVendedor, type FacturasD
  *     neto de devoluciones;
  *   · `facturas`: facturas de venta que llevan ASTA;
  *   · `porCobrar`: la parte ASTA del saldo de esas facturas (`saldoAstaPorCliente`);
- *   · `porVendedor` (solo empresa): por el comercial ASIGNADO al cliente, el
- *     mismo criterio que «Mi cartera», así que la fila de cada vendedor es su
- *     cartera. Antes era el comercial de la factura (`invoice_user_id`);
+ *   · `porVendedor` (solo empresa): por el comercial de cada FACTURA
+ *     (`invoice_user_id`), el mismo criterio que el panel del vendedor desde
+ *     el 11-dic-2026 (`delVendedorDesdeLinea`), así que la fila de cada
+ *     vendedor es lo que él ve en su Inicio;
  *   · `asta`: la cuota frente a la competencia, que sigue mirando las otras
  *     marcas porque es la oportunidad (decisión del 5-oct-2026).
  *
@@ -39,13 +53,13 @@ async function reporteAsta(odooUserId: number | null, rango: RangoFechas, sede: 
     ['invoice_date', '>=', rango.desde],
     ['invoice_date', '<=', rango.hasta],
   ] as const;
-  const lineas = [...LINEAS_ASTA, ...(deLaEmpresa ? [] : carteraDesdeLinea(odooUserId)), ...enRango, ...enSede(sede)];
+  const lineas = [...LINEAS_ASTA, ...(deLaEmpresa ? [] : delVendedorDesdeLinea(odooUserId)), ...enRango, ...enSede(sede)];
   const facturasAsta = [
     ['state', '=', 'posted'],
     ['move_type', 'in', [FACTURA, NOTA_DE_CREDITO]],
     FACTURA_CON_ASTA,
     SIN_INTERCOMPANIA,
-    ...(deLaEmpresa ? [] : carteraDesdeFactura(odooUserId)),
+    ...(deLaEmpresa ? [] : delVendedorDesdeFactura(odooUserId)),
     ...enRango,
     ...enSede(sede),
   ];
@@ -69,10 +83,13 @@ async function reporteAsta(odooUserId: number | null, rango: RangoFechas, sede: 
     saldoAstaPorCliente(facturasAsta as never),
     // La competencia, como oportunidad: lo que se compró de otras marcas en las
     // categorías donde ASTA tiene producto.
-    (async () => totalDeProductos((await productosEnCompetencia()).otros, rango, deLaEmpresa ? null : await carteraDe(odooUserId), sede))(),
+    // De la cartera del vendedor, la que le vendió él (`comercial.ts`): la cuota
+    // compara lo suyo con lo suyo.
+    (async () =>
+      totalDeProductos((await productosEnCompetencia()).otros, rango, deLaEmpresa ? null : await carteraDe(odooUserId), sede, odooUserId))(),
     smartbit(),
   ]);
-  const ventasSb = sb.ventas.filter((v) => enRangoSb(v, rango) && deSede(v, sede) && (deLaEmpresa || v.vendedorId === odooUserId));
+  const ventasSb = await smartbitDelAlcance(sb, odooUserId, (v) => enRangoSb(v, rango) && deSede(v, sede));
 
   const monto = new Map<string, number>();
   for (const g of lineasPorMes) {
@@ -145,7 +162,7 @@ async function reporteAsta(odooUserId: number | null, rango: RangoFechas, sede: 
       facturas: nFacturas.get(periodo) ?? 0,
     })),
     topClientes: [...clientes].sort((a, b) => b.facturado - a.facturado).slice(0, 15),
-    porVendedor: deLaEmpresa ? await porVendedorDeLaEmpresa(lineasPorCliente, facturasDe, saldoDe, ventasSb, comprasSb) : null,
+    porVendedor: deLaEmpresa ? await porVendedorDeLaEmpresa(lineas as OdooDomain, ventasSb, comprasSb) : null,
     asta: {
       asta: redondear(asta),
       competencia: redondear(competencia),
@@ -157,51 +174,114 @@ async function reporteAsta(odooUserId: number | null, rango: RangoFechas, sede: 
 }
 
 /**
- * Por vendedor. Lo de Odoo, por el comercial ASIGNADO al cliente (una lectura
- * de `res.partner` con los que compraron ASTA en el periodo); lo de Smartbit,
- * por el vendedor que hizo la venta. Los de Smartbit sin usuario en Odoo salen
- * cada uno con su nombre, sin id.
+ * Las ventas de Smartbit que cuentan: todas, en la vista de administración; las
+ * de los clientes de su cartera que le cuentan a él (`deVendedor`), en la de un
+ * vendedor. Igual que en Odoo (`delVendedorDesdeLinea`).
  */
-async function porVendedorDeLaEmpresa(
-  lineasPorCliente: Array<{ partner_id: [number, string] | false; balance: number }>,
-  facturasDe: Map<number, number>,
-  saldoDe: Map<number, number>,
-  ventasSb: VentaSmartbit[],
-  comprasSb: VentaSmartbit[],
-): Promise<NonNullable<Reporte['porVendedor']>> {
-  const ids = [...new Set([...lineasPorCliente.flatMap((g) => (g.partner_id ? [g.partner_id[0]] : [])), ...saldoDe.keys()])];
-  // Los archivados también: compraron en el periodo, y su venta tiene que estar.
-  const partners = ids.length
-    ? await searchRead<{ id: number; user_id: [number, string] | false }>('res.partner', [['id', 'in', ids]], ['user_id'], { context: { active_test: false } })
-    : [];
-  const comercial = new Map(partners.map((p) => [p.id, p.user_id || null]));
+async function smartbitDelAlcance(sb: Smartbit, odooUserId: number | null, filtro: (v: VentaSmartbit) => boolean): Promise<VentaSmartbit[]> {
+  if (odooUserId === null) return sb.ventas.filter(filtro);
+  const [cartera, activos] = await Promise.all([idsDeCartera(odooUserId), usuariosActivos()]);
+  const filtradas = { ...sb, ventas: sb.ventas.filter(filtro) };
+  return [...ventasDeClientes(filtradas, cartera).values()].flat().filter((v) => deVendedor(v, odooUserId, activos));
+}
+
+/** El comercial de cada cliente, para el ranking: null si no tiene, o si no está en ninguna cartera. */
+async function asignadosDe(ids: number[]): Promise<Map<number, number | null>> {
+  const r = new Map<number, number | null>();
+  for (let i = 0; i < ids.length; i += 1000) {
+    const filas = await searchRead<{ id: number; user_id: [number, string] | false; active: boolean; parent_id: [number, string] | false }>(
+      'res.partner',
+      [['id', 'in', ids.slice(i, i + 1000)]],
+      ['user_id', 'active', 'parent_id'],
+      { context: { active_test: false } },
+    );
+    // Como `dominioCartera`: un archivado o un contacto no está en ninguna cartera.
+    for (const p of filas) r.set(p.id, p.user_id && p.active && !p.parent_id ? p.user_id[0] : null);
+  }
+  return r;
+}
+
+/**
+ * Por vendedor, con el criterio del panel de cada uno (`duenoDeLaVenta`): la
+ * fila de un vendedor es lo que ve en su Inicio. Lo de Odoo, lo ASTA de las
+ * líneas, la parte ASTA del saldo y las facturas de venta; lo de Smartbit, lo
+ * vendido y las compras. Dos filas más, sin id: lo que un vendedor le vendió a
+ * un cliente que no es suyo, y lo de clientes sin comercial.
+ *
+ * La línea de factura no tiene el comercial, así que se agrupa por factura y se
+ * leen esas facturas y sus clientes: una lectura por cada mil.
+ */
+async function porVendedorDeLaEmpresa(lineas: OdooDomain, ventasSb: VentaSmartbit[], comprasSb: VentaSmartbit[]): Promise<NonNullable<Reporte['porVendedor']>> {
+  const [porDocumento, activos] = await Promise.all([
+    readGroup<{ move_id: [number, string] | false; balance: number }>('account.move.line', lineas as never, ['balance:sum'], ['move_id']),
+    usuariosActivos(),
+  ]);
+  const asta = new Map(porDocumento.flatMap((g) => (g.move_id ? [[g.move_id[0], -g.balance] as [number, number]] : [])));
+  const ids = [...asta.keys()];
+  const documentos: Array<{
+    id: number;
+    invoice_user_id: [number, string] | false;
+    commercial_partner_id: [number, string] | false;
+    move_type: string;
+    amount_residual_signed: number;
+    amount_untaxed_signed: number;
+  }> = [];
+  for (let i = 0; i < ids.length; i += 1000) {
+    documentos.push(
+      ...(await searchRead<(typeof documentos)[number]>(
+        'account.move',
+        [['id', 'in', ids.slice(i, i + 1000)]],
+        ['invoice_user_id', 'commercial_partner_id', 'move_type', 'amount_residual_signed', 'amount_untaxed_signed'],
+      )),
+    );
+  }
+  const clientes = new Set<number>();
+  for (const d of documentos) if (d.commercial_partner_id) clientes.add(d.commercial_partner_id[0]);
+  for (const v of ventasSb) if (v.partnerId) clientes.add(v.partnerId);
+  const asignado = await asignadosDe([...clientes]);
+  const usuarios = await searchRead<{ id: number; name: string }>(
+    'res.users',
+    [['id', 'in', [...new Set([...asignado.values()].filter((u): u is number => u !== null))]]],
+    ['name'],
+    { context: { active_test: false } },
+  );
+  const nombreDe = new Map(usuarios.map((u) => [u.id, nombrePersona(u.name)]));
 
   const filas = new Map<string, { odooUserId: number | null; nombre: string; facturado: number; porCobrar: number; facturas: number }>();
-  const fila = (odooUserId: number | null, nombre: string) => {
-    const clave = odooUserId ? `u${odooUserId}` : `n${nombre}`;
-    const f = filas.get(clave) ?? { odooUserId, nombre, facturado: 0, porCobrar: 0, facturas: 0 };
-    filas.set(clave, f);
+  const fila = (vendedor: number | null, nombreVendedor: string, cliente: number | null) => {
+    const dueno = duenoDeLaVenta(vendedor, cliente === null ? null : (asignado.get(cliente) ?? null), activos);
+    const f =
+      filas.get(String(dueno)) ??
+      (dueno === FUERA_DE_CARTERA
+        ? { odooUserId: null, nombre: 'Fuera de su cartera', facturado: 0, porCobrar: 0, facturas: 0 }
+        : dueno === SIN_VENDEDOR
+          ? { odooUserId: null, nombre: 'Sin vendedor', facturado: 0, porCobrar: 0, facturas: 0 }
+          : { odooUserId: dueno, nombre: dueno === vendedor ? nombreVendedor : (nombreDe.get(dueno) ?? nombreVendedor), facturado: 0, porCobrar: 0, facturas: 0 });
+    filas.set(String(dueno), f);
     return f;
   };
-  const deCliente = (id: number) => {
-    const u = comercial.get(id) ?? null;
-    return u ? fila(u[0], nombrePersona(u[1])) : fila(null, 'Sin comercial asignado');
-  };
-  for (const g of lineasPorCliente) if (g.partner_id) deCliente(g.partner_id[0]).facturado -= g.balance;
-  for (const [id, saldo] of saldoDe) deCliente(id).porCobrar += saldo;
-  for (const [id, n] of facturasDe) deCliente(id).facturas += n;
+  for (const d of documentos) {
+    const monto = asta.get(d.id) ?? 0;
+    const f = fila(
+      d.invoice_user_id ? d.invoice_user_id[0] : null,
+      d.invoice_user_id ? nombrePersona(d.invoice_user_id[1]) : '',
+      d.commercial_partner_id ? d.commercial_partner_id[0] : null,
+    );
+    f.facturado += monto;
+    f.porCobrar += saldoAsta(d.amount_residual_signed, monto, d.amount_untaxed_signed);
+    if (d.move_type === FACTURA) f.facturas++;
+  }
 
-  const deVendedor = (v: VentaSmartbit) => fila(v.vendedorId, v.vendedor ? nombrePersona(v.vendedor) : 'Sin vendedor');
-  for (const v of ventasSb) deVendedor(v).facturado += v.venta;
-  for (const c of comprasSb) deVendedor(c).facturas++;
+  const deSb = (v: VentaSmartbit) => fila(v.vendedorId, v.vendedor ? nombrePersona(v.vendedor) : '', v.partnerId);
+  for (const v of ventasSb) deSb(v).facturado += v.venta;
+  for (const c of comprasSb) deSb(c).facturas++;
 
-  // Un vendedor con fila de Odoo y de Smartbit es una sola: el nombre, el de Odoo.
   return [...filas.values()]
     .map((f) => ({ ...f, facturado: redondear(f.facturado), porCobrar: redondear(f.porCobrar) }))
     .sort((a, b) => b.facturado - a.facturado);
 }
 
-/** El reporte de la cartera de un vendedor, solo ASTA. */
+/** El reporte de un vendedor, solo ASTA: lo que vendió él (`delVendedorDesdeLinea`). */
 export function reporteAstaDelVendedor(odooUserId: number, rango: RangoFechas): Promise<Reporte> {
   return reporteAsta(odooUserId, rango);
 }
@@ -214,16 +294,16 @@ export function reporteAstaDeLaEmpresa(rango: RangoFechas, sede: SedeId | null =
 /**
  * Las facturas con ASTA de UN vendedor en el periodo: lo que hay detrás de su
  * fila en el ranking del Inicio (`porVendedorDeLaEmpresa`), con el mismo
- * criterio. De Odoo, cada factura o nota de crédito de los clientes que tiene
- * asignados, con lo ASTA de sus líneas y la parte ASTA de su saldo. De
- * Smartbit, cada compra (un cliente en un día) que hizo él.
+ * criterio (`delVendedorDesdeLinea`). De Odoo, cada factura o nota de crédito
+ * que le cuenta, con lo ASTA de sus líneas y la parte ASTA de su saldo. De
+ * Smartbit, cada compra (un cliente en un día) que le cuenta.
  *
  * Solo montos de ASTA: de una factura con otras marcas sale solo su parte ASTA.
  */
 export async function facturasAstaDelVendedor(odooUserId: number, rango: RangoFechas, sede: SedeId | null = null, hoy = new Date()): Promise<FacturasDelVendedor> {
   const lineas = [
     ...LINEAS_ASTA,
-    ['partner_id.user_id', '=', odooUserId],
+    ...delVendedorDesdeLinea(odooUserId),
     ['invoice_date', '>=', rango.desde],
     ['invoice_date', '<=', rango.hasta],
     ...enSede(sede),
@@ -274,7 +354,7 @@ export async function facturasAstaDelVendedor(odooUserId: number, rango: RangoFe
   });
 
   // Smartbit: cada compra (un cliente en un día) suma sus ventas, devoluciones incluidas.
-  const delVendedor = sb.ventas.filter((v) => v.vendedorId === odooUserId && enRangoSb(v, rango) && deSede(v, sede));
+  const delVendedor = await smartbitDelAlcance(sb, odooUserId, (v) => enRangoSb(v, rango) && deSede(v, sede));
   const porCompra = new Map<string, FacturaDelVendedor>();
   for (const v of delVendedor) {
     const k = claveCompra(v);

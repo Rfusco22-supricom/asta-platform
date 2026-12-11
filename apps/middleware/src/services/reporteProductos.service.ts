@@ -5,7 +5,7 @@ import { MARCA_ASTA, categoriasEnCompetencia } from './asta.service.js';
 import { FACTURA, NOTA_DE_CREDITO, TIPO_FACTURADO_LINEA } from './criterioFacturacion.js';
 import { idsDeCartera } from './partners.service.js';
 import { deSede, smartbit, ventasDeClientes, type VentaSmartbit } from './smartbit.service.js';
-import { LINEA_ASTA } from './ventasAsta.service.js';
+import { LINEA_ASTA, delVendedorDesdeLinea, deVendedor, usuariosActivos } from './ventasAsta.service.js';
 import { SIN_INTERCOMPANIA_LINEA } from './intercompania.js';
 import { claveSede, enSede } from './sede.js';
 import type { SedeId } from '@asta/shared-types';
@@ -21,8 +21,8 @@ import type { RangoPedido } from './rango.js';
  * así que `montoAsta` coincide con `monto`. Lo que se compra de otras marcas
  * vive en «Oportunidades ASTA».
  *
- * Con la historia de Smartbit de los clientes de la cartera (`smartbit.service`),
- * lo de antes del 1-abr-2026, convertida en grupos como los de Odoo. Solo los
+ * Con la historia de Smartbit de los clientes de la cartera (`smartbit.service`)
+ * que les vendió él, lo de antes del 1-abr-2026, convertida en grupos como los de Odoo. Solo los
  * productos que están en Odoo: sin ficha no hay categoría donde ponerlos.
  *
  * ── Un `read_group` y una lectura ────────────────────────────────────────────
@@ -254,7 +254,8 @@ export function gruposSmartbit(porCliente: Map<number, VentaSmartbit[]>, rango: 
 }
 
 /**
- * @param odooUserId la cartera de ese vendedor; `null`, toda la empresa (el
+ * @param odooUserId la cartera de ese vendedor, y de ella lo que le compraron a
+ *   él (`delVendedorDesdeLinea`); `null`, toda la empresa (el
  *   inicio del administrador). El alcance lo decide la RUTA que llama, nunca
  *   quien pide: la del vendedor pasa siempre el suyo.
  */
@@ -277,8 +278,9 @@ export async function reporteProductos(
     TIPO_FACTURADO_LINEA,
     ['invoice_date', '>=', rango.desde],
     ['invoice_date', '<=', rango.hasta],
-    // La cartera (`dominioCartera`), dicha desde la línea: ver la cabecera.
-    ...(odooUserId === null ? [] : [['partner_id.user_id', '=', odooUserId] as OdooDomain[number]]),
+    // La cartera (`dominioCartera`), dicha desde la línea, y de ella lo que le
+    // cuenta a él (decisión del 11-dic-2026): ver la cabecera.
+    ...(odooUserId === null ? [] : delVendedorDesdeLinea(odooUserId)),
     ['partner_id.parent_id', '=', false],
     ['partner_id.active', '=', true],
     LINEA_ASTA,
@@ -296,7 +298,8 @@ export async function reporteProductos(
   // el de Odoo cuando está en los dos.
   // Toda la empresa: todos los clientes a los que Smartbit sabe atribuir una venta.
   const clientes = cartera ?? [...sb.indice.porRif.values()].flat().map((c) => c.id);
-  const sbDeSede = { ...sb, ventas: sb.ventas.filter((v) => deSede(v, sede)) };
+  const activos = await usuariosActivos();
+  const sbDeSede = { ...sb, ventas: sb.ventas.filter((v) => deSede(v, sede) && deVendedor(v, odooUserId, activos)) };
   const grupos = [...gruposOdoo, ...gruposSmartbit(ventasDeClientes(sbDeSede, clientes), rango)];
 
   const ids = [...new Set(grupos.map((g) => (g.product_id ? g.product_id[0] : 0)).filter(Boolean))];

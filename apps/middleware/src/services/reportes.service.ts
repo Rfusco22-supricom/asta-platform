@@ -1,3 +1,4 @@
+import { comercialQueCuenta } from './comercial.js';
 import { searchRead, readGroup, type OdooDomain } from '../odoo/client.js';
 import { cuotaAsta, productosEnCompetencia } from './asta.service.js';
 import { TIPO_FACTURADO, TIPO_FACTURADO_LINEA, plegarPorTipo } from './criterioFacturacion.js';
@@ -203,6 +204,7 @@ export async function totalDeProductos(
   rango: RangoFechas,
   cartera: number[] | null,
   sede: number | null = null,
+  vendedor: number | null = null,
 ): Promise<number> {
   if (productos.length === 0) return 0;
 
@@ -223,6 +225,8 @@ export async function totalDeProductos(
       SIN_INTERCOMPANIA_LINEA,
     ];
     if (cartera) dominio.push(['partner_id', 'in', cartera]);
+    // De la cartera, lo que le cuenta a ese vendedor (`comercial.ts`).
+    if (vendedor !== null) dominio.push(...comercialQueCuenta(vendedor, 'move_id.invoice_user_id'));
     dominio.push(...enSede(sede));
 
     // Agrupado solo por `move_type`: el agregado del lote entero, que es lo único

@@ -1,8 +1,9 @@
-import { searchRead, readGroup } from '../odoo/client.js';
+import { searchRead, readGroup, type OdooDomain } from '../odoo/client.js';
 import { CacheTtl } from '../utils/cacheTtl.js';
 import { TIPO_FACTURADO_LINEA, plegarPorTipo } from './criterioFacturacion.js';
 import { SIN_INTERCOMPANIA_LINEA } from './intercompania.js';
 import { enSede } from './sede.js';
+import { comercialQueCuenta } from './comercial.js';
 import type { SedeId } from '@asta/shared-types';
 import { limpiarEspacios, nombrePersona } from '@asta/shared-types';
 
@@ -194,11 +195,12 @@ async function gastoPorCliente(
   categorias: number[],
   filtroPartner: number[] | null,
   sede: number | null,
+  vendedor: number | null = null,
 ): Promise<Map<number, number>> {
   const mapa = new Map<number, number>();
   if (categorias.length === 0) return mapa;
 
-  const dominio: Array<[string, string, unknown]> = [
+  const dominio: OdooDomain = [
     ['display_type', '=', 'product'],
     ['parent_state', '=', 'posted'],
     TIPO_FACTURADO_LINEA,
@@ -212,6 +214,9 @@ async function gastoPorCliente(
   // posterior. Traerse toda la empresa y filtrar en Node deja los datos de los
   // demás pasando por el proceso, que es donde acaban las fugas.
   if (filtroPartner) dominio.push(['partner_id', 'in', filtroPartner]);
+  // Y de su cartera (`filtroPartner`), lo que le cuenta a él (decisión del
+  // 11-dic-2026): las facturas donde es el comercial o cuyo comercial ya no está.
+  if (vendedor !== null) dominio.push(...comercialQueCuenta(vendedor, 'move_id.invoice_user_id'));
   dominio.push(...enSede(sede));
 
   // Con `move_type` en el groupby: `price_subtotal` viene en positivo también en
@@ -239,9 +244,9 @@ async function gastoPorCliente(
 /**
  * Oportunidades de cambio a ASTA.
  *
- * `soloDelVendedor` acota a la cartera de un comercial. Es el mismo dato que ve
- * el administrador, recortado: la pantalla del vendedor no puede enseñarle los
- * clientes de otro.
+ * `soloDelVendedor` acota a la cartera de un comercial, y de ella a lo que le
+ * compraron a él. Es el mismo dato que ve el administrador, recortado: la
+ * pantalla del vendedor no puede enseñarle los clientes ni las ventas de otro.
  */
 export async function oportunidadesAsta(
   opciones: { soloDelVendedor?: number; sede?: SedeId | null } = {},
@@ -296,8 +301,8 @@ export async function oportunidadesAsta(
   }
 
   const [gastoAsta, gastoOtros] = await Promise.all([
-    gastoPorCliente('asta', categorias, filtroPartner, opciones.sede ?? null),
-    gastoPorCliente('otros', categorias, filtroPartner, opciones.sede ?? null),
+    gastoPorCliente('asta', categorias, filtroPartner, opciones.sede ?? null, opciones.soloDelVendedor ?? null),
+    gastoPorCliente('otros', categorias, filtroPartner, opciones.sede ?? null, opciones.soloDelVendedor ?? null),
   ]);
 
   const todos = new Set([...gastoAsta.keys(), ...gastoOtros.keys()]);
