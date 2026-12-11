@@ -7,6 +7,20 @@ import type { SedeId } from '@asta/shared-types';
 import { limpiarEspacios, nombrePersona } from '@asta/shared-types';
 
 /**
+ * El porcentaje del gasto en consumibles que se llevó ASTA, entre 0 y 100.
+ *
+ * Los dos importes van netos de notas de crédito, así que pueden salir
+ * negativos: en 2025 las ventas de ASTA estaban en Smartbit y en Odoo solo hay
+ * devoluciones. Con ASTA en negativo la cuota daba menos de 0 y el panel
+ * rechazaba el reporte entero. Lo que no se puede repartir es 0.
+ */
+export function cuotaAsta(asta: number, competencia: number): number {
+  const consumibles = asta + competencia;
+  if (asta <= 0 || consumibles <= 0) return 0;
+  return Math.min(100, Math.round((asta / consumibles) * 1000) / 10);
+}
+
+/**
  * Cuota de la marca ASTA frente a la competencia, cliente a cliente.
  *
  * ── Qué pregunta contesta ────────────────────────────────────────────────────
@@ -325,7 +339,7 @@ export async function oportunidadesAsta(
       vendedorNombre: v ? nombrePersona(v[1]) : null,
       asta: Math.round(a * 100) / 100,
       competencia: Math.round(c * 100) / 100,
-      cuota: a + c > 0 ? Math.round((a / (a + c)) * 1000) / 10 : 0,
+      cuota: cuotaAsta(a, c),
     };
   });
 

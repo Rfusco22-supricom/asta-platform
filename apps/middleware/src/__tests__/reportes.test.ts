@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mesesDe, mesDelGrupo } from '../services/reportes.service.js';
+import { cuotaAsta } from '../services/asta.service.js';
 import { rangoDeLaPeticion, ultimosDoceMeses, RangoInvalido } from '../services/rango.js';
 
 /**
@@ -155,5 +156,22 @@ describe('el rango que llega por la URL', () => {
     } catch (e) {
       expect((e as RangoInvalido).code).toBe('INVALID_DATE_RANGE');
     }
+  });
+});
+
+describe('la cuota de ASTA', () => {
+  it('es el porcentaje de ASTA en los consumibles, con un decimal', () => {
+    expect(cuotaAsta(25, 75)).toBe(25);
+    expect(cuotaAsta(1, 2)).toBe(33.3);
+  });
+
+  it('con ASTA en negativo (solo devoluciones en el periodo) es 0, no menos', () => {
+    expect(cuotaAsta(-130.8, 5000)).toBe(0);
+  });
+
+  it('sin nada que repartir, o con la competencia en negativo, se queda entre 0 y 100', () => {
+    expect(cuotaAsta(0, 0)).toBe(0);
+    expect(cuotaAsta(10, -10)).toBe(0);
+    expect(cuotaAsta(100, -5)).toBe(100);
   });
 });
