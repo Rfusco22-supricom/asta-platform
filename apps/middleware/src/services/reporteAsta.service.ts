@@ -1,5 +1,5 @@
 import { readGroup, searchRead } from '../odoo/client.js';
-import { productosEnCompetencia } from './asta.service.js';
+import { cuotaAsta, productosEnCompetencia } from './asta.service.js';
 import { FACTURA, NOTA_DE_CREDITO } from './criterioFacturacion.js';
 import { carteraDe, mesDelGrupo, mesesDe, totalDeProductos, type RangoFechas, type Reporte } from './reportes.service.js';
 import { enSede } from './sede.js';
@@ -127,7 +127,6 @@ async function reporteAsta(odooUserId: number | null, rango: RangoFechas, sede: 
   const facturado = clientes.reduce((s, c) => s + c.facturado, 0);
   // La cuota, solo con Odoo (ver arriba).
   const asta = lineasPorCliente.reduce((s, g) => s - g.balance, 0);
-  const consumibles = asta + competencia;
 
   return {
     periodo: { desde: rango.desde, hasta: rango.hasta },
@@ -150,7 +149,7 @@ async function reporteAsta(odooUserId: number | null, rango: RangoFechas, sede: 
     asta: {
       asta: redondear(asta),
       competencia: redondear(competencia),
-      cuota: consumibles > 0 ? Math.round((asta / consumibles) * 1000) / 10 : 0,
+      cuota: cuotaAsta(asta, competencia),
     },
     generadoEn: new Date().toISOString(),
     duracionMs: Date.now() - t0,

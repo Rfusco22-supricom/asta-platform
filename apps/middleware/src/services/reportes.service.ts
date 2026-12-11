@@ -1,5 +1,5 @@
 import { searchRead, readGroup, type OdooDomain } from '../odoo/client.js';
-import { productosEnCompetencia } from './asta.service.js';
+import { cuotaAsta, productosEnCompetencia } from './asta.service.js';
 import { TIPO_FACTURADO, TIPO_FACTURADO_LINEA, plegarPorTipo } from './criterioFacturacion.js';
 import { SIN_INTERCOMPANIA_LINEA } from './intercompania.js';
 import { enSede } from './sede.js';
@@ -353,7 +353,6 @@ export async function reporte(opciones: OpcionesReporte): Promise<Reporte> {
     totalDeProductos(idsProducto.asta, opciones, cartera),
     totalDeProductos(idsProducto.otros, opciones, cartera),
   ]);
-  const consumibles = asta + competencia;
 
   return {
     periodo: { desde: opciones.desde, hasta: opciones.hasta },
@@ -388,7 +387,7 @@ export async function reporte(opciones: OpcionesReporte): Promise<Reporte> {
     asta: {
       asta: redondear(asta),
       competencia: redondear(competencia),
-      cuota: consumibles > 0 ? Math.round((asta / consumibles) * 1000) / 10 : 0,
+      cuota: cuotaAsta(asta, competencia),
     },
     generadoEn: new Date().toISOString(),
     duracionMs: Date.now() - t0,
