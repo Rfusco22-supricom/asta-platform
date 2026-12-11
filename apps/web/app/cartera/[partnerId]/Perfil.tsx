@@ -40,8 +40,11 @@ export function Actividad({ perfil }: { perfil: ClientProfile }) {
   );
 }
 
-/** Los productos ASTA que más compra. Va en la pestaña «Qué compra». */
-export function QueCompra({ perfil }: { perfil: ClientProfile }) {
+/**
+ * Los productos ASTA que más compra, en el periodo del filtro de la ficha. Va en
+ * la pestaña «Qué compra». Al vendedor, solo lo que le compró a él.
+ */
+export function QueCompra({ perfil, conFiltro = false }: { perfil: ClientProfile; conFiltro?: boolean }) {
   const maxMonto = perfil.topProductos[0]?.monto ?? 0;
   return (
     <section className="panel">
@@ -49,7 +52,7 @@ export function QueCompra({ perfil }: { perfil: ClientProfile }) {
 
       {perfil.topProductos.length === 0 ? (
         <div className="empty" style={{ padding: '28px 20px' }}>
-          Todavía no ha comprado productos ASTA.
+          {conFiltro ? 'No compró productos ASTA en este periodo.' : 'Todavía no ha comprado productos ASTA.'}
         </div>
       ) : (
         <>

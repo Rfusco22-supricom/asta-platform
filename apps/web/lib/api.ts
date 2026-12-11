@@ -308,9 +308,14 @@ const profileSchema = z.object({
 export async function getClientProfile(
   accessToken: string,
   partnerId: number,
+  periodo: { desde?: string; hasta?: string } = {},
 ): Promise<ClientProfile> {
+  // «Qué compra» sigue el filtro de fechas de la ficha; la última compra, no.
+  const qs = new URLSearchParams();
+  if (periodo.desde) qs.set('desde', periodo.desde);
+  if (periodo.hasta) qs.set('hasta', periodo.hasta);
   const r = await request(
-    `/api/v1/salesperson/clients/${partnerId}/profile`,
+    `/api/v1/salesperson/clients/${partnerId}/profile${qs.size ? `?${qs}` : ''}`,
     profileSchema,
     accessToken,
   );

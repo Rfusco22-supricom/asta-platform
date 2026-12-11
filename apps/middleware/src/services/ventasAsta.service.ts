@@ -3,8 +3,9 @@ import { MARCA_ASTA } from './asta.service.js';
 import { FACTURA, NOTA_DE_CREDITO, TIPO_FACTURADO_LINEA } from './criterioFacturacion.js';
 import { SIN_INTERCOMPANIA, SIN_INTERCOMPANIA_LINEA } from './intercompania.js';
 import { enSede } from './sede.js';
+import { comercialQueCuenta } from './comercial.js';
 import type { InvoicingQuery, InvoicingSummary } from './invoicing.service.js';
-import { compras, deSede, enRango, smartbit, ventasDeClientes, ventasSmartbitDeCliente } from './smartbit.service.js';
+import { compras, deSede, enRango, smartbit, ventasDeClientes, ventasSmartbitDeCliente, type VentaSmartbit } from './smartbit.service.js';
 
 /**
  * Lo que el panel del vendedor cuenta: ASTA, y solo ASTA (decisión del 2-oct-2026).
@@ -41,26 +42,87 @@ export const LINEAS_ASTA: OdooDomain = [
 ];
 
 /**
- * La cartera de un vendedor dicha desde la LÍNEA de factura: las tres
- * condiciones de `dominioCartera`. El `active` hay que escribirlo: al recorrer
- * un many2one, Odoo 17 busca sin `active_test` (ver `reporteProductos.service`).
- * Es mucho más rápido que `partner_id in [cientos de ids]`.
+ * Lo que le cuenta a un vendedor, dicho desde la LÍNEA de factura.
+ *
+ * Decisión del 11-dic-2026: el panel del vendedor enseña lo que el cliente le
+ * compró A ÉL, no todo lo que compró el cliente. Antes contaba todo lo de los
+ * clientes de su cartera, y un cliente que había pasado de un vendedor a otro
+ * le enseñaba al nuevo las ventas del anterior. Ahora, de los clientes de su
+ * cartera (el comercial ASIGNADO, como `dominioCartera`), las facturas:
+ *
+ *   · donde él es el comercial (`invoice_user_id`), o
+ *   · cuyo comercial ya no está (usuario desactivado en Odoo) o no hay: lo que
+ *     vendió quien se fue pasa a quien heredó el cliente (decidido el mismo día).
+ *
+ * Lo que factura un vendedor activo a un cliente de otro no le cuenta a
+ * ninguno de los dos: sale en la vista de administración, en su fila propia
+ * del ranking (`duenoDeLaVenta`).
+ *
+ * En Smartbit, lo mismo con el vendedor de la fila (`deVendedor`).
  */
-export function carteraDesdeLinea(odooUserId: number): OdooDomain {
+export function delVendedorDesdeLinea(odooUserId: number): OdooDomain {
   return [
     ['partner_id.user_id', '=', odooUserId],
     ['partner_id.parent_id', '=', false],
     ['partner_id.active', '=', true],
+    ...comercialQueCuenta(odooUserId, 'move_id.invoice_user_id'),
   ];
 }
 
-/** Lo mismo desde la factura: su cliente comercial es de la cartera. */
-export function carteraDesdeFactura(odooUserId: number): OdooDomain {
+/** Lo mismo desde la factura (ver `delVendedorDesdeLinea`). */
+export function delVendedorDesdeFactura(odooUserId: number): OdooDomain {
   return [
     ['commercial_partner_id.user_id', '=', odooUserId],
     ['commercial_partner_id.parent_id', '=', false],
     ['commercial_partner_id.active', '=', true],
+    ...comercialQueCuenta(odooUserId, 'invoice_user_id'),
   ];
+}
+
+let cacheActivos: { hasta: number; ids: Promise<ReadonlySet<number>> } | null = null;
+
+/** Los usuarios de Odoo activos: quien no está, ya no vende. Diez minutos en caché. */
+export function usuariosActivos(ahora = Date.now()): Promise<ReadonlySet<number>> {
+  if (!cacheActivos || cacheActivos.hasta < ahora) {
+    const ids = searchRead<{ id: number }>('res.users', [], ['id']).then((us) => new Set(us.map((u) => u.id)) as ReadonlySet<number>);
+    cacheActivos = { hasta: ahora + 10 * 60_000, ids };
+    ids.catch(() => {
+      cacheActivos = null;
+    });
+  }
+  return cacheActivos.ids;
+}
+
+/**
+ * Si una venta de Smartbit de un cliente de su cartera le cuenta a ese
+ * vendedor: la hizo él, o alguien que ya no está o que no se sabe quién es
+ * (ver `delVendedorDesdeLinea`). `null`, de cualquiera (la vista de
+ * administración). Quien llama ya ha dejado solo los clientes de su cartera.
+ */
+export function deVendedor(v: Pick<VentaSmartbit, 'vendedorId'>, odooUserId: number | null, activos: ReadonlySet<number>): boolean {
+  return odooUserId === null || v.vendedorId === odooUserId || v.vendedorId === null || !activos.has(v.vendedorId);
+}
+
+/** Quién se queda una venta en el ranking: un vendedor, o una de estas dos filas. */
+export const FUERA_DE_CARTERA = 'fuera';
+export const SIN_VENDEDOR = 'sin';
+
+/**
+ * El dueño de una venta en la vista de administración, con el mismo criterio
+ * que el panel de cada vendedor (`delVendedorDesdeLinea`), para que su fila
+ * del ranking sea lo que él ve en su Inicio:
+ *
+ *   · quien la hizo, si está activo y el cliente es de su cartera;
+ *   · si quien la hizo ya no está (o no se sabe), el comercial asignado hoy;
+ *   · `FUERA_DE_CARTERA`, si un vendedor activo le vendió a un cliente que no
+ *     es suyo; `SIN_VENDEDOR`, si el cliente no tiene comercial.
+ *
+ * @param asignado el comercial del cliente (`user_id`), o null si no tiene, o
+ *   si el cliente está archivado o no es una entidad comercial.
+ */
+export function duenoDeLaVenta(vendedor: number | null, asignado: number | null, activos: ReadonlySet<number>): number | typeof FUERA_DE_CARTERA | typeof SIN_VENDEDOR {
+  if (vendedor !== null && activos.has(vendedor)) return vendedor === asignado ? vendedor : FUERA_DE_CARTERA;
+  return asignado ?? SIN_VENDEDOR;
 }
 
 function rangoLinea(query: Pick<InvoicingQuery, 'desde' | 'hasta'>): OdooDomain {
@@ -134,14 +196,14 @@ export interface TotalAsta {
 }
 
 /**
- * Lo de ASTA de cada cliente, en dos `read_group` en paralelo: de la cartera de
- * un vendedor, o de toda la empresa con `null` (la vista de administración).
- * Los clientes sin ASTA no salen: el llamante los rellena a cero.
+ * Lo de ASTA de cada cliente, en dos `read_group` en paralelo: lo que vendió un
+ * vendedor (`delVendedorDesdeLinea`), o todo con `null` (la vista de
+ * administración). Los clientes sin ASTA no salen: el llamante los rellena a cero.
  *
  * Con `conSmartbit`, los ids de la cartera (o la promesa de ellos, para no
  * esperarlos antes de preguntar a Odoo), suma también la historia de
- * Smartbit de cada uno de ellos (`smartbit.service`): lo vendido y las compras,
- * no el saldo. Sin él, solo Odoo.
+ * Smartbit de cada uno de ellos (`smartbit.service`), la que vendió él: lo
+ * vendido y las compras, no el saldo. Sin él, solo Odoo.
  */
 export async function totalesAstaDeCartera(
   odooUserId: number | null,
@@ -154,14 +216,14 @@ export async function totalesAstaDeCartera(
     ['move_type', 'in', [FACTURA, NOTA_DE_CREDITO]],
     FACTURA_CON_ASTA,
     SIN_INTERCOMPANIA,
-    ...(odooUserId === null ? [] : carteraDesdeFactura(odooUserId)),
+    ...(odooUserId === null ? [] : delVendedorDesdeFactura(odooUserId)),
     ...rangoLinea(query),
     ...enSede(sede),
   ];
   const [lineas, facturas, saldos, sb] = await Promise.all([
     readGroup<{ partner_id: [number, string] | false; balance: number }>(
       'account.move.line',
-      [...LINEAS_ASTA, ...(odooUserId === null ? [] : carteraDesdeLinea(odooUserId)), ...rangoLinea(query), ...enSede(sede)],
+      [...LINEAS_ASTA, ...(odooUserId === null ? [] : delVendedorDesdeLinea(odooUserId)), ...rangoLinea(query), ...enSede(sede)],
       ['balance:sum'],
       ['partner_id'],
     ),
@@ -188,8 +250,9 @@ export async function totalesAstaDeCartera(
   }
   for (const [id, saldo] of saldos) de(id).porCobrar += saldo;
   if (sb) {
+    const activos = await usuariosActivos();
     for (const [id, ventas] of ventasDeClientes(...sb)) {
-      const delRango = ventas.filter((v) => enRango(v, query) && deSede(v, sede));
+      const delRango = ventas.filter((v) => enRango(v, query) && deSede(v, sede) && deVendedor(v, odooUserId, activos));
       if (delRango.length === 0) continue;
       const t = de(id);
       t.total += delRango.reduce((s, v) => s + v.venta, 0);
@@ -244,20 +307,24 @@ interface FacturaLeida {
  * vendido, las facturas (cada compra), el ticket y la serie. No al saldo, al
  * desglose por estado de pago ni a `ultimaFactura`, que son de facturas de Odoo.
  *
+ * Con `vendedor`, solo lo que le vendió él (`delVendedorDesdeLinea`): lo que ve
+ * el vendedor en la ficha, también el saldo de la pestaña «Cobro». Sin él, todo:
+ * lo que ven el administrador y el propio cliente.
+ *
  * Cuesta 2 RPC: las líneas ASTA agrupadas por factura, y esas facturas.
  */
-export async function resumenAstaDeCliente(partnerId: number, query: InvoicingQuery = {}): Promise<InvoicingSummary> {
+export async function resumenAstaDeCliente(partnerId: number, query: InvoicingQuery = {}, vendedor: number | null = null): Promise<InvoicingSummary> {
   if (!Number.isInteger(partnerId) || partnerId <= 0) throw new TypeError(`partnerId inválido: ${partnerId}`);
 
   // Las sucursales cuentan como el cliente, igual que en `buildDomain`.
   const [porFactura, ventasSb] = await Promise.all([
     readGroup<{ move_id: [number, string] | false; balance: number }>(
       'account.move.line',
-      [...LINEAS_ASTA, ['move_id.partner_id', 'child_of', partnerId], ...rangoLinea(query)],
+      [...LINEAS_ASTA, ['move_id.partner_id', 'child_of', partnerId], ...(vendedor === null ? [] : delVendedorDesdeLinea(vendedor)), ...rangoLinea(query)],
       ['balance:sum'],
       ['move_id'],
     ),
-    ventasSmartbitDeCliente(partnerId).then((vs) => vs.filter((v) => enRango(v, query))),
+    Promise.all([ventasSmartbitDeCliente(partnerId), usuariosActivos()]).then(([vs, activos]) => vs.filter((v) => enRango(v, query) && deVendedor(v, vendedor, activos))),
   ]);
   const astaDe = new Map<number, number>();
   for (const g of porFactura) if (g.move_id) astaDe.set(g.move_id[0], (astaDe.get(g.move_id[0]) ?? 0) - g.balance);

@@ -17,7 +17,7 @@ import { CacheTtl } from '../utils/cacheTtl.js';
 import { TIPO_FACTURADO, TIPO_FACTURADO_LINEA, plegarPorTipo } from './criterioFacturacion.js';
 import { SIN_INTERCOMPANIA, SIN_INTERCOMPANIA_LINEA } from './intercompania.js';
 import { enSede } from './sede.js';
-import { LINEA_ASTA, carteraDesdeLinea } from './ventasAsta.service.js';
+import { LINEA_ASTA, delVendedorDesdeLinea } from './ventasAsta.service.js';
 import { plantillasAsta } from './recomendador/demanda.service.js';
 import { extraerImpresoraDeCatalogo } from './recomendador/extraerImpresoraDeCatalogo.js';
 import { esLaMisma } from './recomendador/importarImpresorasDeCatalogo.js';
@@ -36,8 +36,8 @@ import { esLaMisma } from './recomendador/importarImpresorasDeCatalogo.js';
  *     aplicación ASTA (`plantillasAsta`).
  *   · Lo que compra de ASTA y su compra total (para el tamaño), de Odoo.
  *
- * Todo de solo lectura. El vendedor ve su cartera (`carteraDesdeLinea`, por el
- * `odooUserId` del token); el administrador, la empresa o una sede.
+ * Todo de solo lectura. El vendedor ve lo que le cuenta a él (`delVendedorDesdeLinea`,
+ * por el `odooUserId` del token); el administrador, la empresa o una sede.
  */
 
 /** La categoría IMPRESORA de Odoo, como en `cli/importar-impresoras-catalogo.ts`. */
@@ -153,7 +153,7 @@ export async function semaforoClientes(opciones: {
   const hoy = opciones.hoy ?? new Date();
   const desde = opciones.rango?.desde ?? desdeDe(hoy);
   const hasta = opciones.rango?.hasta ?? hoy.toISOString().slice(0, 10);
-  const alcance = [...(opciones.odooUserId === null ? [] : carteraDesdeLinea(opciones.odooUserId)), ...enSede(opciones.sede ?? null)];
+  const alcance = [...(opciones.odooUserId === null ? [] : delVendedorDesdeLinea(opciones.odooUserId)), ...enSede(opciones.sede ?? null)];
   const base = [
     ['parent_state', '=', 'posted'],
     TIPO_FACTURADO_LINEA,

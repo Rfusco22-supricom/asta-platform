@@ -29,6 +29,16 @@ const querySchema = z.object({
 });
 
 /**
+ * De quién son las ventas que se enseñan en la ficha de un cliente: las del
+ * vendedor que pregunta (decisión del 11-dic-2026, `delVendedorDesdeLinea`), o
+ * todas para el SUPERADMIN, que no tiene cartera. Sale del token, nunca de un
+ * parámetro: un vendedor no puede pedir las ventas de otro.
+ */
+function vendedorDeLaFicha(req: Request): number | null {
+  return req.identity.role === 'SUPERADMIN' ? null : req.identity.odooUserId;
+}
+
+/**
  * GET /api/v1/salesperson/clients/:partnerId/invoicing
  *
  * Devuelve cuánto ha facturado ese cliente, leído en vivo de account.move.
@@ -61,7 +71,10 @@ export async function getClientInvoicing(
     const [partner, resumen] = await Promise.all([
       req.partnerAutorizado ?? getPartner(partnerId),
       // Se guarda un rato por cliente y filtro: ver `pantallas.ts`.
-      dePantalla(`cliente:${partnerId}:facturacion:${JSON.stringify(query.data)}`, () => resumenAstaDeCliente(partnerId, query.data)),
+      // Con el vendedor en la clave: la misma ficha da cifras distintas según quién mira.
+      dePantalla(`cliente:${partnerId}:facturacion:${vendedorDeLaFicha(req) ?? 'todos'}:${JSON.stringify(query.data)}`, () =>
+        resumenAstaDeCliente(partnerId, query.data, vendedorDeLaFicha(req)),
+      ),
     ]);
 
     res.json({
@@ -73,7 +86,10 @@ export async function getClientInvoicing(
       },
       meta: {
         fuente: 'odoo:account.move.line',
-        criterio: 'solo líneas ASTA, sin IVA, netas de notas de crédito; por cobrar = saldo de las facturas con ASTA',
+        criterio:
+          vendedorDeLaFicha(req) === null
+            ? 'solo líneas ASTA, sin IVA, netas de notas de crédito; por cobrar = saldo de las facturas con ASTA'
+            : 'solo líneas ASTA de las facturas de este vendedor, sin IVA, netas de notas de crédito; por cobrar = saldo de esas facturas',
         consultadoEn: new Date().toISOString(),
       },
     });
@@ -185,8 +201,18 @@ export async function getClientProfileHandler(
     }
 
     const { partnerId } = params.data;
+    const query = querySchema.safeParse(req.query);
+    if (!query.success) {
+      res.status(400).json({ error: { code: 'INVALID_QUERY', message: z.prettifyError(query.error) } });
+      return;
+    }
 
-    const perfil = await getClientProfile(partnerId, req.identity.appUserId);
+    // «Qué compra», del periodo del filtro de la ficha; y del vendedor que pregunta.
+    const perfil = await getClientProfile(partnerId, req.identity.appUserId, 5, {
+      vendedor: vendedorDeLaFicha(req),
+      desde: query.data.desde,
+      hasta: query.data.hasta,
+    });
 
     res.json({
       data: perfil,

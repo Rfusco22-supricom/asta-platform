@@ -3,6 +3,7 @@ import { readGroup, searchRead } from '../odoo/client.js';
 import { idsDeCartera } from '../services/partners.service.js';
 import { LINEAS_ASTA, resumenAstaDeCliente, totalesAstaDeCartera } from '../services/ventasAsta.service.js';
 import { reporteAstaDeLaEmpresa, reporteAstaDelVendedor } from '../services/reporteAsta.service.js';
+import { comercialQueCuenta } from '../services/comercial.js';
 
 /**
  * El panel del vendedor cuenta solo ASTA (`ventasAsta.service`).
@@ -48,9 +49,14 @@ describe('ventas ASTA · cada vendedor ve solo su cartera', () => {
     expect([...tb.keys()].filter((id) => ta.has(id))).toEqual([]);
   });
 
-  it('el filtro por comercial suma lo mismo que la lista de la cartera', async () => {
+  it('el filtro rápido suma lo mismo que la lista de la cartera con el comercial que le cuenta', async () => {
     const [t, ids] = await Promise.all([totalesAstaDeCartera(A), idsDeCartera(A)]);
-    const conLista = await readGroup<{ balance: number }>('account.move.line', [...LINEAS_ASTA, ['partner_id', 'in', ids]], ['balance:sum'], []);
+    const conLista = await readGroup<{ balance: number }>(
+      'account.move.line',
+      [...LINEAS_ASTA, ['partner_id', 'in', ids], ...comercialQueCuenta(A, 'move_id.invoice_user_id')],
+      ['balance:sum'],
+      [],
+    );
     const total = [...t.values()].reduce((s, x) => s + x.total, 0);
     expect(total).toBeCloseTo(-(conLista[0]?.balance ?? 0), 0);
   });

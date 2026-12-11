@@ -6,7 +6,7 @@ import { idsDeCartera } from './partners.service.js';
 import { UMBRAL_ATENCION_DIAS, UMBRAL_INACTIVO_DIAS, clasificarRecencia } from './profile.service.js';
 import { mesDelGrupo, mesesDe } from './reportes.service.js';
 import { compras, smartbit, ventasDeClientes } from './smartbit.service.js';
-import { LINEAS_ASTA, carteraDesdeLinea } from './ventasAsta.service.js';
+import { LINEAS_ASTA, delVendedorDesdeLinea, deVendedor, usuariosActivos } from './ventasAsta.service.js';
 
 /**
  * Cómo está la cartera de un vendedor, cliente a cliente (ver el contrato en
@@ -173,7 +173,7 @@ async function calcular(odooUserId: number, ahora: Date): Promise<Calculada> {
 
   // Odoo trata `in []` como «ninguno», pero ni se le pregunta.
   if (ids.length > 0) {
-    const base: OdooDomain = [...LINEAS_ASTA, ...carteraDesdeLinea(odooUserId)];
+    const base: OdooDomain = [...LINEAS_ASTA, ...delVendedorDesdeLinea(odooUserId)];
 
     const [gruposFechas, gruposMes, sb] = await Promise.all([
       // Solo facturas: una nota de crédito no es una compra.
@@ -213,7 +213,10 @@ async function calcular(odooUserId: number, ahora: Date): Promise<Calculada> {
       porMes.set(id, delCliente);
     }
 
-    for (const [id, ventas] of ventasDeClientes(sb, ids)) {
+    const activos = await usuariosActivos();
+    for (const [id, todas] of ventasDeClientes(sb, ids)) {
+      // Las que le cuentan a él, como en Odoo (`delVendedorDesdeLinea`).
+      const ventas = todas.filter((v) => deVendedor(v, odooUserId, activos));
       for (const c of compras(ventas)) {
         const f = fechas.get(id);
         if (!f) fechas.set(id, { primera: c.fecha, ultima: c.fecha });

@@ -4,7 +4,7 @@ import { readGroup, searchRead } from '../../odoo/client.js';
 import { dePantalla, vaciarCachePantallas } from '../pantallas.js';
 import { MARCA_ASTA } from '../asta.service.js';
 import { FACTURA, NOTA_DE_CREDITO, TIPO_FACTURADO_LINEA } from '../criterioFacturacion.js';
-import { carteraDesdeLinea } from '../ventasAsta.service.js';
+import { delVendedorDesdeLinea } from '../ventasAsta.service.js';
 import { SIN_INTERCOMPANIA_LINEA } from '../intercompania.js';
 import { equivalentesAsta, type ProductoConsumible } from './equivalentesAsta.js';
 
@@ -33,8 +33,8 @@ import { equivalentesAsta, type ProductoConsumible } from './equivalentesAsta.js
  *
  * ── Alcance y caché ─────────────────────────────────────────────────────────
  *
- * La cartera sale del `odooUserId` del token (`carteraDesdeLinea`), nunca de un
- * parámetro. Las sugerencias se guardan diez minutos por vendedor; las marcas
+ * Lo que mira sale del `odooUserId` del token: las ventas que le cuentan a él
+ * (`delVendedorDesdeLinea`), nunca de un parámetro. Las sugerencias se guardan diez minutos por vendedor; las marcas
  * se leen de MySQL en cada petición, así que marcar se ve al momento.
  */
 
@@ -252,7 +252,7 @@ async function leerDeOdoo(odooUserId: number, hoy: string): Promise<{ clientes: 
       ['invoice_date', '>=', desde],
       ['invoice_date', '<=', hoy],
       ['product_id.categ_id', 'child_of', CATEGORIA_CONSUMIBLES],
-      ...carteraDesdeLinea(odooUserId),
+      ...delVendedorDesdeLinea(odooUserId),
       // A una empresa del grupo no se le sugiere nada (`intercompania.ts`).
       SIN_INTERCOMPANIA_LINEA,
     ],
